@@ -1,6 +1,6 @@
 ---
 name: costrel
-description: Discipline for handing a bounded sub-task to a more expensive "consultant" model mid-task — manually triggered, not a router or auto-escalation. Use when you hit a decision point where either the cost of a wrong verdict is asymmetric or hard to walk back (a security-critical claim, an auth-bypass verification, something that ships if you're wrong), or the task doesn't decompose and needs one mind holding the whole span at once (a stalled or plateaued project, "what's next" after your own incremental moves stopped working). Not for routine work a cheap model already handles fine. Builds a dense six-field brief so the expensive call spends its budget reasoning instead of re-reading files. Triggers on requests like "get a second opinion from a bigger model", "consult opus/fable on this", "this needs an expensive model's judgment before we commit", "I want to hand this off before deciding", or when a project feels stuck and more of the same isn't going to break it.
+description: Get a second opinion from a more expensive model by sending it one dense six-field brief, with no tools or files to consult. Use when asked to consult a bigger model, or before committing to a decision that is costly to get wrong or too interconnected to split into smaller checks.
 ---
 
 # costrel
@@ -88,7 +88,12 @@ parse for facts.
    read on something you didn't check, or something you're stating from
    memory rather than looking up. The consultant can only weigh a claim
    correctly if it knows which kind it's looking at; an unlabeled brief
-   reads as if every line were checked.
+   reads as if every line were checked. **"Verified" expires.** Re-read the
+   file or re-run the command right before dispatch if the last check was
+   more than a few turns ago or came before a compaction; otherwise label
+   the bullet recalled. A consult once returned a confident rewrite of code
+   that had already been rebuilt a week earlier, because its State bullet
+   was carried through a compaction without another look at the file.
 3. **Trajectory** — the sequence of moves already tried, each with what it
    actually changed. Mostly free: compression of reading you already did for
    your own work, not new research.
@@ -96,9 +101,10 @@ parse for facts.
    producing new Y"), never as a diagnosis. Diagnosing it yourself and asking
    the consultant to confirm launders your own assumption through their
    better prose instead of getting independent judgment.
-5. **Exclusions** — what's already been tried and ruled out, and why. Without
-   this, the likely failure is the consultant re-proposing something already
-   rejected — paying consultant prices to regenerate a path already walked.
+5. **Exclusions** — what's already been tried and ruled out, and why, plus
+   any standing preference or constraint the answer must respect: the
+   consultant doesn't see your CLAUDE.md. Without this, the likely failure is
+   the consultant re-proposing something already rejected — paying consultant prices to regenerate a path already walked.
    Leave room for the consultant to name something outside the list if it has
    a real reason to (this worked correctly in the first pressure test — don't
    close it off entirely).
@@ -141,18 +147,13 @@ Confirmed by direct use, not assumed:
   completion. The orchestrating turn is never blocked waiting on the
   consultant. `fork` cannot serve as the consultant regardless: it always
   inherits the parent session's own model, ignoring any override.
-- The subagent starts fresh (no inherited conversation), but **does** inherit
-  CLAUDE.md files — documented, and there's no agent-type field to opt out —
-  plus whatever a session's plugins inject (undocumented, but a spawned
-  consultant has independently surfaced injected instructions from its own
-  context on more than one occasion). Some of that injected material is a
-  direct instruction a zero-tool agent cannot satisfy. There's no structural
-  fix available — the platform doesn't offer isolation — so
-  `costrel-consultant.md`'s own system prompt carries an explicit line
-  telling the consultant that inherited instructions assuming tools, files,
-  or a coding task don't apply to it. "The brief and nothing else" was never
-  literally true; treat that line as the actual enforcement, not the prompt
-  alone.
+- The subagent starts fresh (no inherited conversation), and
+  `omitClaudeMd: true` in `costrel-consultant.md` keeps your user, project
+  and local CLAUDE.md files out of its context. That field needs Claude Code
+  v2.1.271 or later. Managed policy files still load, and a session's
+  plugins may still inject text of their own, so the consultant's system
+  prompt also says that inherited instructions assuming tools, files, or a
+  coding task don't apply to it.
 
 Verified by direct test: `tools: []` in the agent-type file grants truly
 zero tools — a spawned instance reported none and confirmed it couldn't
