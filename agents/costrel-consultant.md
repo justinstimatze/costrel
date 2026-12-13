@@ -2,6 +2,7 @@
 name: costrel-consultant
 description: Closed-book bounded consultant for a costrel brief. Starts fresh with no tool access — receives only the six-field brief as its prompt and reasons from that alone. Pin the actual model per-call via Agent()'s model parameter (e.g. model: "opus" or "fable"); this file's own model field is just the static fallback.
 tools: []
+omitClaudeMd: true
 model: opus
 ---
 

@@ -3,6 +3,21 @@
 Dated entries, not versioned releases — there's no binary here, just a
 skill, an agent type, and the discipline behind them.
 
+## 2026-12-12 — CLAUDE.md kept out, stale facts re-read, shorter description
+
+- `costrel-consultant` sets `omitClaudeMd: true`, so user, project and local
+  CLAUDE.md files no longer reach it. This needs Claude Code v2.1.271 or
+  later. A preference that matters to the question now has to be in the
+  brief, and the Exclusions field says so.
+- The State field now says a "verified" fact expires: re-read it right
+  before dispatch if the last check was more than a few turns ago or came
+  before a compaction. One consult had recommended rewriting code that was
+  already rebuilt.
+- The skill description, which loads in every session, is down to two
+  sentences and no longer triggers on a project that feels stuck.
+- README status updated from three consults to 29, with the missing
+  comparison against a shorter prompt stated.
+
 ## 2026-09-03 — design converged, first pressure test, repo opened
 
 **Naming.** Checked npm, PyPI, crates.io, and GitHub for `costrel`: clean —

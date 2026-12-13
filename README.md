@@ -53,16 +53,19 @@ has to parse for facts:
    mattered as much as the metric itself (below). **Label each bullet
    verified, inferred, or recalled** — checked directly, read without
    checking, or stated from memory. The consultant can only weigh a claim
-   correctly if it knows which kind it's looking at.
+   correctly if it knows which kind it's looking at. "Verified" expires:
+   re-read anything last checked more than a few turns ago, or before a
+   compaction, right before you dispatch.
 3. **Trajectory** — the sequence of moves already tried, each with what it
    actually changed. Mostly free: compression of reading you already did.
 4. **Friction point** — where it stalled, as an observed fact, never a
    diagnosis. Diagnosing it yourself and asking the consultant to confirm
    launders your own assumption through their prose instead of getting
    independent judgment.
-5. **Exclusions** — what's already been tried and ruled out, and why.
-   Without this, the likely failure is the consultant re-proposing
-   something already rejected. Leave room for it to name something outside
+5. **Exclusions** — what's already been tried and ruled out, and why, plus
+   any standing preference the answer must respect, since the consultant
+   doesn't see your CLAUDE.md. Without this, the likely failure is the
+   consultant re-proposing something already rejected. Leave room for it to name something outside
    the list if it has a real reason to.
 6. **Open question** — bounded in scope, open in answer. Too open and the
    consultant spends its own budget re-scoping the problem. Too narrow and
@@ -119,9 +122,10 @@ than assumed. It found that `costrel-consultant.md`'s own three sentences
 were never the whole prompt — every subagent inherits the parent's
 CLAUDE.md and this host's plugin injections, some of them instructions a
 zero-tool agent can't satisfy — and that finding, checked against Claude
-Code's actual documentation rather than trusted outright, is behind the
-current `costrel-consultant.md` and the two extra brief-template
-requirements above.
+Code's actual documentation rather than trusted outright, shaped
+`costrel-consultant.md` and two of the brief-template requirements above.
+Claude Code has since added a way to leave CLAUDE.md out, and the
+consultant uses it.
 
 ## Install
 
@@ -183,13 +187,12 @@ Verified by direct use: the call is async — it returns immediately and
 notifies on completion, never blocking the orchestrating turn. Verified by
 direct test: the agent type reports zero tools and cannot read a file, run
 a command, or fetch a URL — no tool exists for the consultant to reach for.
-Structural isolation stops there, though: CLAUDE.md files reach the
-consultant regardless ([documented](https://code.claude.com/docs/en/sub-agents),
-no opt-out), and so does whatever a
-session's plugins inject, some of it direct instructions a zero-tool agent
-can't satisfy. `costrel-consultant.md`'s own system prompt is what tells it
-to disregard inherited instructions that assume tools, files, or a coding
-task — that line, not the platform, is doing the enforcing.
+`omitClaudeMd: true` in the same file keeps your user, project and local
+CLAUDE.md files out of its context
+([documented](https://code.claude.com/docs/en/sub-agents), Claude Code
+v2.1.271 or later). Managed policy files still load, and plugins may still
+inject text, so the system prompt also tells the consultant to disregard
+inherited instructions that assume tools, files, or a coding task.
 
 ## Reporting back
 
@@ -204,20 +207,17 @@ brief, requested afterward, settled it.
 
 - Not a router. Nothing auto-triggers this; you decide by hand every time,
   and that's deliberate until the taxonomy above is trusted enough to hook.
-- Not literal isolation. The consultant starts with no inherited
-  conversation, but CLAUDE.md files and a session's plugin injections reach
-  it regardless — documented for CLAUDE.md, with no agent-type field to opt
-  out. "The brief and nothing else" was never literally true; what actually
-  holds the line is one instruction in the consultant's own system prompt
-  telling it to disregard anything inherited that doesn't apply to a
-  closed-book agent.
-- One external dogfood run so far, from a sibling project rather than a
-  user of this repo directly. Real signal, but a sample of one.
-- The taxonomy has one shape confirmed by a real, template-run consult
-  (range) and one still resting on a pre-template example only (stakes).
-  A third shape considered earlier was retracted: the run behind it was
-  fully checkable afterward, which just means the taxonomy correctly
-  flagged a decomposable question (`CHANGELOG.md`).
+- Not literal isolation. The consultant gets no conversation, tools, or
+  CLAUDE.md, but managed policy files and plugin injections can still reach
+  it.
+- No comparison against a plain "ask the bigger model" prompt. The consults
+  so far show the brief gets used, not that its six fields beat a shorter
+  one.
+- All recorded use is the author's own, across several projects.
+- Only the range shape has a confirmed example, from the first three
+  consults. Later ones haven't been sorted by shape. A third shape
+  considered earlier was retracted: the run behind it was fully checkable
+  afterward, so the question was decomposable (`CHANGELOG.md`).
 
 ## Where it sits
 
@@ -286,11 +286,12 @@ brief, requested afterward, settled it.
 
 ## Status
 
-Design converged, three real consults, one confirmed range example, zero
-stakes runs. Next real step: a stakes-shaped consult run from this repo
-directly — the one shape with no real evidence behind it at all. After
-that, revisit whether manual-only triggering should ever graduate to an
-automatic gate. Full history is in `CHANGELOG.md`.
+In regular use by its author: 29 consults recorded in the five weeks to
+2026-12-12. Of the 25 whose transcripts survive, 16 briefs named all six
+fields, three named five, and six skipped the template and used only the
+consultant agent. None of the 25 called a tool that reads files, runs
+commands, or reaches the network. Next: compare a six-field brief with a
+short plain prompt on the same decisions. Full history is in `CHANGELOG.md`.
 
 ## License
 
