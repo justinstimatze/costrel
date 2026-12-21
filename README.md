@@ -132,7 +132,8 @@ consultant uses it.
 Ships as a Claude Code skill plus a dedicated closed-book agent type:
 
 ```
-skills/costrel/SKILL.md            trigger checklist + brief template
+skills/costrel/SKILL.md            trigger checklist
+skills/costrel/BRIEF.md            brief template, dispatch, report
 agents/costrel-consultant.md       tools: [], model pinned per-call
 ```
 
