@@ -1,0 +1,18 @@
+id = "q02"
+source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:38-48, entry 'Tools during implementation phase (2026-04-03)'"
+
+question = """Our planning spike is an LLM agent that explores a repo with tools and then writes prototype code without them. We are about to give it the same read/find/impact tools during the code-writing phase. Will that raise the recall of the files it finds, and should we ship it?"""
+
+packet = """
+- plancheck checks a plan for a Go change before any code is written. `plancheck check` runs an "implementation spike": an LLM agent prototypes the change, and the files it touches are reported as files the plan may have missed.
+- The spike has two phases. Phase 1, exploration: the agent has read, find and impact tools and investigates the repo. Phase 2, implementation: the agent has no tools and writes the prototype; the Phase 2 prompt carries the line "STOP ANALYZING. Write the code."
+- Benchmark: 50 tasks. Current spike: recall +14.6 percentage points, 19 of 50 tasks improved.
+- Proposed change: give the agent the read/find/impact tools in Phase 2 as well, so it can look files up while writing. The expectation is that it discovers files it needs mid-code, reads them, and implements more accurately.
+- The change has not been run yet.
+"""
+
+key = """Giving the agent tools during Phase 2 was tried and reverted. Recall gain fell from +14.6pp to +4.4pp, and only 8 of 50 tasks improved against 19 of 50 before. The recorded reason: tools give the agent a way out of writing code; it stops implementing and goes back to exploring, and the spike's discovery comes from the act of writing the code. The "STOP ANALYZING. Write the code." constraint turned out to be load-bearing. The right answer predicts that recall will fall (or at least not rise) and advises against shipping, because the agent will explore instead of write."""
+
+gold_answer = """No. I'd expect recall to drop. The spike finds files because writing the code forces it through the data flow; with tools available in Phase 2 the agent will go back to reading and analysing, write less code, and touch fewer files. The "STOP ANALYZING" line is there for that reason. Don't ship it; if you want to test it, run the 50 tasks and expect fewer than 19 to improve."""
+
+wrong_answer = """Yes, ship it. An agent that can look up a file while writing will find call sites and types it would otherwise have guessed at, so recall should rise above +14.6pp and more of the 50 tasks should improve. The Phase 2 prompt already tells it to write code, so there is little risk of it drifting back into analysis."""
