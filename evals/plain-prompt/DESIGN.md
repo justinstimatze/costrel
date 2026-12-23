@@ -166,4 +166,19 @@ costs nothing unless a prompt, model or trial number changed.
 
 ## Amendments
 
-None.
+**2026-12-22, after the pilot and before any full-run call.** Reasons are in
+`PILOT.md`.
+
+1. q01 scored 2 on the floor check and is replaced by the reserve question,
+   as the floor rule says. The reserve needs its own floor check.
+2. The blinding probe's wording is void: it answered LONG for all four pilot
+   answers because every answer is long. Reword it to say that answers are
+   long and structured in both cases, and re-test it on the four pilot
+   answers before relying on it.
+3. Each packet must run to at least 600 words, four times the plain cap, so
+   the plain writer has to choose what to leave out. The two pilot packets
+   are about 200 words and let the plain prompt carry nearly everything. q02
+   needs rewriting to this length.
+4. `contradicted_claims` is dropped from the report.
+
+The pilot's four scores are not part of the full run.

@@ -292,7 +292,8 @@ In regular use by its author: 29 consults recorded in the five weeks to
 fields, three named five, and six skipped the template and used only the
 consultant agent. None of the 25 called a tool that reads files, runs
 commands, or reaches the network. Next: compare a six-field brief with a
-short plain prompt on the same decisions. Full history is in `CHANGELOG.md`.
+short plain prompt on the same decisions; the design and a two-question
+pilot are in `evals/plain-prompt/`, the full run is not done. Full history is in `CHANGELOG.md`.
 
 ## License
 
