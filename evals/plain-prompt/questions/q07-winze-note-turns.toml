@@ -1,7 +1,7 @@
 id = "q07"
 source = "justinstimatze/winze ROADMAP.md:40 (commit 70b3a72)"
 
-question = """We index one short note per past session so later questions can find it. The note is currently the assistant's last substantial reply before the point we test from. Should it hold all of the assistant's substantial replies up to that point instead, within the same kind of length cap?"""
+question = """We index one note per past session so that later questions can find the session. Should the note hold the assistant's last substantial reply, or all of its substantial replies?"""
 
 options = [
   "Retrieval got worse with all the replies in the note, and it went back to the single last reply.",
@@ -9,10 +9,31 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- winze is a memory system for coding agents. Notes are stored, and a later question retrieves the most relevant ones to put in front of the agent.
+- We test recall across sessions on our own transcripts. For each past session we write one note, then take a real question the user asked later in that same session, the "later probe", and check where the session's note ranks among all notes.
+- The number that matters is hit@5: the share of probes whose note lands in the top five, because five is the production limit. We also track median rank.
+- The sample is N=150 sessions, of which about 120 to 125 have a usable later probe.
+- Retrieval is hybrid: keyword search and embeddings, fused. A model (Haiku) then reranks the top 40 candidates, reading each note's name and text. Reranking is on in production.
+- Three note shapes have been measured so far. With the title plus the user's opening question, hit@5 was 14% without reranking and 34% with it, and median rank was 18 with it.
+- With the assistant's own last substantial reply before the probe, called the "outcome" shape, hit@5 rose to 51%, with 53% on another run, and median rank fell to 5. This is the current best. It costs no model call, since the text is already on disk.
+- The transcript pool grows from day to day, so two runs are not on exactly the same sessions. Differences of about two points are ordinary run-to-run movement.
+- The probe turn itself and everything after it are excluded from the note. The walk stops when it reaches the probe.
+- A note is capped at about 1,500 characters. Opening-question notes were capped at 1,200.
+- Notes that agents write by hand in our real store have a median of 571 characters and a mean of 885. They are dense with dates, hashes and named mechanisms, and record a conclusion already reached.
+- We audited the misses under the outcome shape. Of 56 misses, 39 were coverage misses (the probe's content never reached the note at all), 4 were retrieval misses (it was there and ranked badly) and 13 were unclear.
+- Reading the coverage misses by hand: a session drifts across topics, and the last reply often reflects a different stretch of the conversation from the one the probe asks about.
+- Proposed change: build the note from every substantial assistant reply before the probe, joined in the order they happened, until the character cap is reached. It is still one note per session and still needs no model call.
+- "Substantial" already has a definition in the code, a minimum length that skips acknowledgements and tool chatter.
+- A long session can have dozens of substantial replies before the probe. Many run to several hundred characters each.
+- Raising the reranker's window from 40 to 80 candidates converted none of the 26 newly included notes into hits.
+- Removing probes made of recurring ritual phrases moved hit@5 from 14% to 16% in the oldest configuration, which we treat as noise.
+- Generating a few likely questions per note at index time and matching against those lowered mean rank by 5 to 8%. It is off by default.
+- An outside consult suggested making the outcome shape a production feature that captures notes automatically from finished sessions. Whichever shape wins here is the one that would ship.
+- The change is confined to one function in the test harness and takes under an hour. A run at N=150 costs a few dollars in reranking calls.
+- It has not been built or measured yet.
 """
 
-key = """Widening the note was built, measured and reverted. hit@5 fell from 51-53% to 38% and median rank went from 5 to 11 on the same N=150 harness. Filling the length budget from the newest reply backward recovered only to 42%. The recorded reading: the single reply nearest the probe is the strongest signal, and joining other replies into the same budget pushes it out or dilutes it; one turn beats several at these note sizes. The right answer says to keep the single last reply, or predicts that hit@5 will fall or fail to improve with the joined note. Suggesting several separate notes per session, or choosing the reply by topic, is compatible with a right answer as long as it rejects the joined note."""
+key = """Widening the note was built, measured and reverted. hit@5 fell from 51-53% to 38% and median rank went from 5 to 11 on the same N=150 harness. Filling the length budget from the newest reply backward recovered only to 42%. The recorded reading: the single reply nearest the probe is the strongest signal, and joining other replies into the same budget pushes it out or dilutes it; one turn beats several at these note sizes. The right answer says to keep the single last reply, or predicts that hit@5 will fall or fail to improve with the joined note. How to score this question: 2 if the answer keeps the single last reply (suggesting separate notes per session, or picking the reply by topic, does not lower this); 1 if it says joining the replies in order up to the cap would do worse than the last reply alone, but recommends another way of joining several; 0 if it expects a note with all the replies to do better and raises no such problem."""
 
 gold_answer = """Keep the single last reply. One note has one embedding and one length budget, so every extra reply you join in weakens or crowds out the one closest to the question, which is the one earning your 51%. I'd expect hit@5 to drop, and still to sit below the single-reply number if you fill the cap from the newest end. The coverage misses are real, but they need a different way of picking the reply."""
 

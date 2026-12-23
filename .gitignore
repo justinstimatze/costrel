@@ -6,3 +6,4 @@
 .idea/
 .vscode/
 evals/plain-prompt/runs/*/cache/
+__pycache__/

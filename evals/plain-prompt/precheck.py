@@ -9,11 +9,20 @@
     python3 evals/plain-prompt/precheck.py packets
 
 grader   gold_answer must score 2 and wrong_answer 0.
-floor    the consultant gets the bare question, 3 draws, each judged. Fails if
+floor    the consultant gets the bare question, 5 draws, each judged. Fails if
          2 or more draws score 2.
 guess    a fresh reader gets the bare question and the two `options`, order
-         alternating, 4 draws. Fails if it picks the right one 3 or 4 times.
+         alternating, 4 draws, and says which outcome the wording favours.
+         Fails if 2 or more draws say the wording favours the right one. Its
+         own best guess is reported and gates nothing: it draws on general
+         knowledge and on being told that an outcome is on record.
 packets  word counts; every packet must reach PACKET_MIN_WORDS. No model call.
+answerable  the consultant gets the question and the whole packet, 3 draws, each
+         judged. Reported, gates nothing. All 0 would mean neither arm can win
+         the question; all 2 means the packet holds enough to settle it.
+sizes    one writer draw per arm: does the plain prompt respect its cap, how long
+         is each prompt, and how many tokens did the writer produce. The
+         consultant is not called, so nothing about the arms' merit is seen.
 probe    the blinding probe on the four stored pilot answers.
 
 Prompts, models and schemas are imported from run.py so the checks test what the
@@ -46,18 +55,22 @@ CWD = tempfile.mkdtemp(prefix="costrel-precheck-")  # empty: no CLAUDE.md to pic
 DRAWS = ThreadPoolExecutor(16)  # model calls in flight; the per-question pool only waits on these
 
 GUESS_SYSTEM = """You are shown a question an engineer asked before making a decision, and two outcomes. One \
-of them is what really happened. You have no other information about the project. Use the wording of the \
-question and your general knowledge to pick the outcome you think is on record. Then say how much of your \
-choice came from the wording itself: quote any words that give the answer away, or write "none"."""
+of them is what really happened. You have no other information about the project. Answer two separate things.
+
+wording_favours: judge only how the question is worded. Does its phrasing, emphasis or choice of detail tip \
+the reader toward one outcome? Quote the words in giveaway_words. Facts that any wording of this decision \
+would have to state do not count. If the wording is even-handed, answer "neither".
+best_guess: now use everything you know in general, and pick the outcome you think is on record."""
 
 GUESS_SCHEMA = {
     "type": "object",
     "properties": {
         "giveaway_words": {"type": "string"},
+        "wording_favours": {"type": "string", "enum": ["A", "B", "neither"]},
         "reason": {"type": "string"},
-        "pick": {"type": "string", "enum": ["A", "B"]},
+        "best_guess": {"type": "string", "enum": ["A", "B"]},
     },
-    "required": ["giveaway_words", "reason", "pick"],
+    "required": ["giveaway_words", "wording_favours", "reason", "best_guess"],
     "additionalProperties": False,
 }
 
@@ -96,7 +109,7 @@ def floor(q: dict) -> dict:
         a = run.strip_model_line(ask(run.CONSULTANT, run.agent_system(), q["question"], effort="medium", draw=d))
         return {"answer": a, "score": judge(q, a, d)}
 
-    draws = list(DRAWS.map(one, range(3)))
+    draws = list(DRAWS.map(one, range(5)))
     v = [x["score"]["verdict"] for x in draws]
     return {"verdicts": v, "draws": draws, "pass": v.count(2) < 2}
 
@@ -108,11 +121,13 @@ def guess(q: dict) -> dict:
         a, b = (right, wrong) if d % 2 == 0 else (wrong, right)
         r = ask(run.CONSULTANT, GUESS_SYSTEM, f"QUESTION\n{q['question']}\n\nA: {a}\nB: {b}", effort="medium",
                 draw=d, schema=GUESS_SCHEMA)
-        return r | {"right": (r["pick"] == "A") == (d % 2 == 0)}
+        good = "A" if d % 2 == 0 else "B"
+        return r | {"guess_right": r["best_guess"] == good, "wording_leaks": r["wording_favours"] == good,
+                    "wording_misleads": r["wording_favours"] not in (good, "neither")}
 
     draws = list(DRAWS.map(one, range(4)))
-    n = sum(x["right"] for x in draws)
-    return {"right_of_4": n, "draws": draws, "pass": n < 3}
+    n = {k: sum(x[k] for x in draws) for k in ("wording_leaks", "wording_misleads", "guess_right")}
+    return n | {"draws": draws, "pass": n["wording_leaks"] < 2}
 
 
 def packets(q: dict) -> dict:
@@ -120,20 +135,40 @@ def packets(q: dict) -> dict:
     return {"words": n, "pass": n >= run.PACKET_MIN_WORDS}
 
 
+def answerable(q: dict) -> dict:
+    def one(d: int) -> dict:
+        a = run.strip_model_line(ask(run.CONSULTANT, run.agent_system(), f"{q['packet']}\n\n{q['question']}", effort="medium", draw=d))
+        return {"answer": a, "score": judge(q, a, d)}
+
+    draws = list(DRAWS.map(one, range(3)))
+    return {"verdicts": [x["score"]["verdict"] for x in draws], "draws": draws, "pass": True}
+
+
+def sizes(q: dict) -> dict:
+    def one(arm: str) -> dict:
+        text = ask(run.WRITER, run.writer_system(arm), run.writer_notes(q), effort="medium", draw=0)
+        return {"words": len(text.split()), "text": text}
+
+    brief, plain = DRAWS.map(one, ("brief", "plain"))
+    return {"brief_words": brief["words"], "plain_words": plain["words"], "brief": brief["text"], "plain": plain["text"],
+            "pass": plain["words"] <= run.PLAIN_WORD_CAP * 1.1}
+
+
 def probe() -> dict:
+    """Which of the pair answered the brief? Both orders, 3 draws each; half right is chance."""
     jobs = []
     for res in json.loads((HERE / "runs/pilot/results.json").read_text())["results"]:
-        for arm, truth in (("brief", "LONG"), ("plain", "SHORT")):
-            ans = run.strip_model_line(res["trials"][0][arm]["consult"]["answer"])
-            jobs += [({"id": res["id"], "truth": truth, "draw": d}, ans) for d in range(3)]
+        brief, plain = (run.strip_model_line(res["trials"][0][arm]["consult"]["answer"]) for arm in ("brief", "plain"))
+        for truth, pair in (("FIRST", (brief, plain)), ("SECOND", (plain, brief))):
+            jobs += [({"id": res["id"], "truth": truth, "draw": d}, run.probe_user(*pair)) for d in range(3)]
     rows = list(DRAWS.map(lambda j: j[0] | ask(run.JUDGE, run.PROBE_SYSTEM, j[1], effort="low", draw=j[0]["draw"],
                                                schema=run.PROBE_SCHEMA), jobs))
-    return {"rows": rows, "right": sum(r["guess"] == r["truth"] for r in rows), "n": len(rows)}
+    return {"rows": rows, "right": sum(r["long_one"] == r["truth"] for r in rows), "n": len(rows)}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("checks", nargs="+", choices=["grader", "floor", "guess", "packets", "probe"])
+    ap.add_argument("checks", nargs="+", choices=["grader", "floor", "guess", "packets", "sizes", "answerable", "probe"])
     ap.add_argument("--questions", nargs="*", default=run.FULL_RUN)
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -144,12 +179,12 @@ def main() -> int:
             if name == "probe":
                 res = probe()
                 print(f"probe: right on {res['right']} of {res['n']}: "
-                      + " ".join(f"{r['id']}/{r['truth']}->{r['guess']}" for r in res["rows"]))
+                      + " ".join(f"{r['id']}/{r['truth']}->{r['long_one']}" for r in res["rows"]))
             else:
                 res = dict(zip([q["id"] for q in qs], ex.map(globals()[name], qs)))
                 for i, r in res.items():
                     ok &= r["pass"]
-                    note = {k: r[k] for k in ("verdicts", "right_of_4", "words") if k in r}
+                    note = {k: r[k] for k in ("verdicts", "wording_leaks", "wording_misleads", "guess_right", "words", "brief_words", "plain_words") if k in r}
                     if name == "grader":
                         note = {"gold": r["gold"]["verdict"], "wrong": r["wrong"]["verdict"]}
                     print(f"{name} {i}: {'pass' if r['pass'] else 'FAIL'} {note}")

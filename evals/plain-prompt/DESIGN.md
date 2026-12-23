@@ -182,3 +182,51 @@ costs nothing unless a prompt, model or trial number changed.
 4. `contradicted_claims` is dropped from the report.
 
 The pilot's four scores are not part of the full run.
+
+**2026-12-23, still before any full-run call.** Everything below was checked
+on the Claude Code login with `precheck.py`; no arm has been scored since the
+pilot. Results are in `runs/precheck/`, earlier rounds in its `round1` to
+`round3` folders.
+
+5. The question set is q02 to q11. q11 is the reserve (slimemold) and takes
+   q01's place. q02's packet was rewritten. Packets run from 612 to 740 words
+   and `run.py` refuses to start if one is under 600.
+6. All ten questions were reworded to be even-handed. The first wording
+   failed: q08 scored 2 on the floor check in 2 of 3 draws, and a reader
+   quoted "as written" (q04) and "full benchmark" (q08) as hints. q04 failed
+   the floor once more and now asks which correct commands the rule would
+   refuse.
+7. The floor check takes five draws and fails at two scores of 2. A second
+   check asks a fresh reader which outcome the wording favours, and fails if
+   two of four draws name the right one. Its first version instead failed a
+   question when the reader guessed the outcome, and nine of ten failed. That
+   rule was dropped: the reader is told an outcome is on record, which the
+   consultant never is, and it mostly reasoned from general knowledge. The
+   guesses are still reported.
+8. The blinding probe is now paired: it sees both answers from one trial and
+   says which replied to the long request, once in each order. Rewording the
+   single-answer probe did not work; it still said LONG 12 times out of 12,
+   because the consultant's own system prompt makes it write "the brief" and
+   "from memory" in both arms. The paired probe was right on 7 of 12 on the
+   pilot answers, where 6 is chance. The 70% rule is unchanged.
+9. The keys for q04, q05 and q07 say how to score a partly right answer, and
+   the judge is told to follow a key that does. `contradicted_claims` is gone
+   from the schema.
+10. The keys for q08 and q11 claim only "no improvement". The recorded drops
+    are too small to call a loss: 114 to 113 and 28 to 26 questions for q08,
+    and a mean of 30 to 37 with a standard deviation near 10 for q11.
+11. `run.py` now re-draws an unusable cell, up to three draws, as "Validity"
+    always said it would. It matters: 2 of 10 plain prompts from the longer
+    packets ran past 165 words. Output caps went from 3000 to 6000 tokens for
+    the writer and 8000 to 12000 for the consultant, because one brief reached
+    2,855 and one answer 6,634.
+12. The winze rows cite commit `a8b2313`, which was never pushed. The same
+    `ROADMAP.md` text is public at `70b3a72`, and the question files cite that.
+
+**Open: the "keep" rule can barely be met with these questions.** Given the
+whole packet, more than either arm will send, the consultant still scored 0
+in all three draws on q03, q06 and q10. If neither arm can win those, "keep"
+needs the brief ahead on all seven others. A tie there also pulls D towards
+"simplify", so the design now leans that way for a reason unrelated to the
+brief. Settle this before the full run. The answerable check gates nothing
+yet, because choosing questions by it is a change to the design.

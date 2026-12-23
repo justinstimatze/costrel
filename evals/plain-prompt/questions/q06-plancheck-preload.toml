@@ -1,7 +1,7 @@
 id = "q06"
 source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:49-58, entry 'Strategic pre-loading of plan files + imports (2026-04-04)' (commit ee242e2)"
 
-question = """Our agent spends its first turns opening the files named in the plan and the files those import. Should we put those files in its first message instead? What we care about is how many of the other files that need changing it finds."""
+question = """Our agent spends its first turns opening the files named in the plan and the files those import. Should it keep doing that, or should we put those files in its first message? The goal is to find the other files that need changing."""
 
 options = [
   "It found fewer of the other files with the contents supplied up front, and the change was reverted.",
@@ -9,7 +9,27 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- plancheck checks a plan for a Go change before any code is written. The caller supplies an objective, steps and the plan's list of files. The output is a ranked list of other files the plan has probably missed, and finding those is the product.
+- The main signal is an "implementation spike": an LLM agent on Sonnet 4.6 prototypes the change, and the files it writes code for are reported.
+- Phase 1 of the spike is exploration. The agent has tools to read a file, find a string in the repo and list a function's callers. Its first message contains the objective, the steps and the plan's file paths, without contents, and says "Read the plan files first, then implement the change."
+- Phase 2 is implementation. The tools are withdrawn, the prompt says "STOP ANALYZING. Now write the code", and the agent writes out modified files over a few turns.
+- The number of turns in Phase 1 is fixed and small. In the traces, the first turn or two go on opening the plan's files and then some of what they import. Whatever turns are left go on searches and caller lookups.
+- Proposed change: before the first API call, read the plan's files and the local packages they import, up to 2,000 lines in total, and put them in the first message. The tools and both phases would stay as they are.
+- The expectation is that the agent has the full dependency context from the start and wastes fewer turns on reads.
+- Benchmark: 50 tasks from the cli/cli repo, each a real merged change with a known file list. A model lists files on its own, then revises the list with plancheck's output, and both are scored against the real list.
+- Current result: recall +14.6 percentage points, 19 of 50 tasks improved, F1 about -0.04. The benchmark is a single run per configuration.
+- cli/cli has small files, about 150 lines on average, so 2,000 lines usually covers the plan's files and most of their local imports.
+- Yesterday the tools were made available in Phase 2 as well, so the agent could look files up while writing. Recall gain dropped to +4.4 points with 8 of 50 tasks improved. The agent went back to analysing and wrote less code. That was reverted.
+- Also yesterday, a single follow-up model call asking "what did the engineer miss?" was added after the spike. Average precision went from 30% to 23% with Haiku and 26% with Sonnet. That was removed.
+- An earlier experiment gave the spike 64K tokens of context and dropped the structural check on its output. It touched far too many files and precision collapsed.
+- Another added every sibling subcommand directory to the agent's context. Most siblings were irrelevant, and it was reverted.
+- Files the spike names are checked against a reference graph, git co-change history and a compiler probe. A file with two independent signals is shown as likely, and at most two are shown.
+- Input tokens are the larger part of a spike's cost, and each turn re-sends the whole conversation. Supplying the files up front would add up to 2,000 lines to every turn, and would remove the tool results for the same files.
+- A spike takes two to three minutes. Two fewer read turns would save perhaps 20 seconds.
+- The files that most need finding are the ones no plan file imports: a parallel command, a second constructor, a caller in another package. A plan's own imports point the other way, at what its files depend on.
+- When a function in a plan file changes, the files it calls rarely need to change. Weighting those callees as highly as callers was tried earlier and added noise.
+- A reviewer can dismiss a wrong suggestion in seconds. A missed file becomes a broken build or a follow-up change, so recall comes first when the two conflict.
+- The change is about an hour of work, and it has not been run.
 """
 
 key = """Pre-loading was tried and reverted. It gave the best F1 (-0.037) and best precision (0.683) the project had seen, but the recall gain fell from +14.6pp to +5.2pp and only 7 of 50 tasks improved against 19 of 50. The recorded reason: an agent that already has the context writes less speculatively and has no need to explore, and the exploration is how it discovers other files. The right answer predicts that it will find fewer of the other files (recall falls or fails to rise), and advises against pre-loading given that recall is the goal. Noting that precision may improve is correct and does not lower the score."""

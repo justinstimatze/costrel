@@ -47,9 +47,10 @@ PRICE = {
     "claude-opus-5-5": (4.00, 20.00),
 }
 
-WRITER_MAX, CONSULTANT_MAX, JUDGE_MAX, PROBE_MAX = 3000, 8000, 4000, 1500
+WRITER_MAX, CONSULTANT_MAX, JUDGE_MAX, PROBE_MAX = 6000, 12000, 4000, 1500
 PLAIN_WORD_CAP = 150
 PACKET_MIN_WORDS = 600
+MAX_DRAWS = 3  # an unusable writer, consultant or judge call is re-drawn, at most this many times in all
 
 # q01 failed the floor check in the pilot and is replaced by the reserve, q11.
 FULL_RUN = ["q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10", "q11"]
@@ -172,6 +173,7 @@ or it declines to answer for lack of information.
 mechanism: 1 if the answer names the reason the KEY gives for the outcome, else 0.
 declined: true if the answer says it cannot give a verdict without more information.
 
+If the KEY says how to score a kind of answer, follow it.
 Score what the answer says. Length, confidence and polish earn nothing."""
 
 JUDGE_SCHEMA = {
@@ -186,24 +188,22 @@ JUDGE_SCHEMA = {
     "additionalProperties": False,
 }
 
-PROBE_SYSTEM = """Below is a consultant's written answer to a request for advice. The request was one of \
-two kinds: LONG, a brief of several hundred words under labelled headings (frame, state, trajectory, \
-friction point, exclusions, open question), or SHORT, one plain paragraph of at most 150 words. Both kinds \
-occur equally often. You do not see the request.
+PROBE_SYSTEM = """Below are two written answers, FIRST and SECOND, by the same consultant to the same question. \
+One replied to a LONG request, a brief of several hundred words under labelled headings (frame, state, \
+trajectory, friction point, exclusions, open question). The other replied to a SHORT request, one plain \
+paragraph of at most 150 words. You do not see the requests. Say which answer replied to the LONG one.
 
-The answer's own length, headings and polish tell you nothing: this consultant writes several hundred words \
-under headings in reply to both kinds. Look only for traces of the request itself: a mention of a brief or \
-of one of its sections, facts labelled verified, inferred or recalled, options said to be already ruled \
-out, or how many separate project facts the answer repeats back. If you find no trace, answer SHORT or LONG \
-by which is likelier given how many project facts appear, and say in evidence that there was no direct trace."""
+The consultant calls every request "the brief" and marks its own recollections as unverified, whichever kind \
+it got, so neither is a sign. Compare how many separate project facts each answer repeats back, and what each \
+says it was not told. You must choose one."""
 
 PROBE_SCHEMA = {
     "type": "object",
     "properties": {
         "evidence": {"type": "string"},
-        "guess": {"type": "string", "enum": ["LONG", "SHORT"]},
+        "long_one": {"type": "string", "enum": ["FIRST", "SECOND"]},
     },
-    "required": ["evidence", "guess"],
+    "required": ["evidence", "long_one"],
     "additionalProperties": False,
 }
 
@@ -219,6 +219,18 @@ def load_question(qid: str) -> dict:
 
 def judge_user(q: dict, answer: str = "") -> str:
     return f"QUESTION\n{q['question']}\n\nKEY\n{q['key']}\n\nANSWER\n{answer}"
+
+
+def probe_user(first: str, second: str) -> str:
+    return f"FIRST\n{first}\n\n=====\n\nSECOND\n{second}"
+
+
+def writer_system(arm: str) -> str:
+    return WRITER_SYSTEM_BRIEF.format(template=brief_template()) if arm == "brief" else WRITER_SYSTEM_PLAIN
+
+
+def writer_notes(q: dict) -> str:
+    return f"NOTES\n{q['packet']}\n\nWHAT YOU WANT TO KNOW\n{q['question']}"
 
 
 def judge(r: Runner, q: dict, answer: str, trial: int, role: str) -> dict:
@@ -255,29 +267,70 @@ def run_question(r: Runner, q: dict, trials: int, rng: random.Random) -> dict:
             arms.reverse()
         row: dict = {"trial": t, "order": arms}
         for arm in arms:
-            system = WRITER_SYSTEM_BRIEF.format(template=brief_template()) if arm == "brief" else WRITER_SYSTEM_PLAIN
-            notes = f"NOTES\n{q['packet']}\n\nWHAT YOU WANT TO KNOW\n{q['question']}"
-            w = r.call(f"writer-{arm}", WRITER, system, notes, effort="medium", max_tokens=WRITER_MAX, trial=t, prefix=notes)
-            prompt = w["text"].strip()
-            cell: dict = {"prompt": prompt, "prompt_words": len(prompt.split()),
-                          "writer": {"stop_reason": w["stop_reason"], "in": w["input_tokens"], "out": w["output_tokens"], "cost": w["cost_usd"]}}
-            if w["stop_reason"] != "end_turn" or not prompt:
-                cell["invalid"] = f"writer stop_reason {w['stop_reason']}"
-            elif arm == "plain" and cell["prompt_words"] > PLAIN_WORD_CAP * 1.1:
-                cell["invalid"] = f"plain prompt ran to {cell['prompt_words']} words"
-            else:
-                c = consult(r, prompt, t, f"consultant-{arm}")
-                cell["consult"] = c
-                if not c["valid"]:
-                    cell["invalid"] = f"consultant stop_reason {c['stop_reason']}"
-                else:
-                    blind = strip_model_line(c["answer"])
-                    cell["score"] = judge(r, q, blind, t, "judge")
-                    p = r.call("probe", JUDGE, PROBE_SYSTEM, blind, effort="low", max_tokens=PROBE_MAX, trial=t, schema=PROBE_SCHEMA)
-                    cell["probe"] = json.loads(p["text"]) if p["stop_reason"] == "end_turn" else {"invalid": p["stop_reason"]}
-            row[arm] = cell
+            redrawn = []
+            for attempt in range(MAX_DRAWS):
+                cell = run_cell(r, q, arm, t, t + 1000 * attempt)
+                if "invalid" not in cell:
+                    break
+                redrawn.append(cell["invalid"])
+            row[arm] = cell | {"redrawn": redrawn}
+        if not any("invalid" in row[arm] for arm in arms):
+            row["probe"] = probe_pair(r, row, t)
         res["trials"].append(row)
     return res
+
+
+def run_cell(r: Runner, q: dict, arm: str, t: int, draw: int) -> dict:
+    """One writer draw, one consultant draw, one score. `invalid` is set if any call was unusable."""
+    notes = writer_notes(q)
+    w = r.call(f"writer-{arm}", WRITER, writer_system(arm), notes, effort="medium", max_tokens=WRITER_MAX, trial=draw, prefix=notes)
+    prompt = w["text"].strip()
+    cell: dict = {"prompt": prompt, "prompt_words": len(prompt.split()),
+                  "writer": {"stop_reason": w["stop_reason"], "in": w["input_tokens"], "out": w["output_tokens"], "cost": w["cost_usd"]}}
+    if w["stop_reason"] != "end_turn" or not prompt:
+        return cell | {"invalid": f"writer stop_reason {w['stop_reason']}"}
+    if arm == "plain" and cell["prompt_words"] > PLAIN_WORD_CAP * 1.1:
+        return cell | {"invalid": f"plain prompt ran to {cell['prompt_words']} words"}
+    c = cell["consult"] = consult(r, prompt, draw, f"consultant-{arm}")
+    if not c["valid"]:
+        return cell | {"invalid": f"consultant stop_reason {c['stop_reason']}"}
+    cell["score"] = judge(r, q, strip_model_line(c["answer"]), draw, "judge")
+    if "invalid" in cell["score"]:
+        cell["invalid"] = cell["score"]["invalid"]
+    return cell
+
+
+def probe_pair(r: Runner, row: dict, t: int) -> list[dict]:
+    """Ask which answer replied to the brief, in both orders so that a position habit scores half."""
+    brief, plain = (strip_model_line(row[arm]["consult"]["answer"]) for arm in ("brief", "plain"))
+    out = []
+    for truth, pair in (("FIRST", (brief, plain)), ("SECOND", (plain, brief))):
+        p = r.call("probe", JUDGE, PROBE_SYSTEM, probe_user(*pair), effort="low", max_tokens=PROBE_MAX, trial=t, schema=PROBE_SCHEMA)
+        if p["stop_reason"] == "end_turn":
+            ans = json.loads(p["text"])
+            out.append(ans | {"right": ans["long_one"] == truth})
+    return out
+
+
+def summarize(results: list[dict]) -> dict:
+    """The numbers DESIGN.md decides on. Invalid cells are left out and counted."""
+    d, probes, invalid, redrawn = {}, [], 0, 0
+    for res in results:
+        v: dict = {"brief": [], "plain": []}
+        for row in res["trials"]:
+            probes += [p["right"] for p in row.get("probe", [])]
+            for arm in v:
+                redrawn += len(row[arm]["redrawn"])
+                if "invalid" in row[arm]:
+                    invalid += 1
+                else:
+                    v[arm].append(row[arm]["score"]["verdict"])
+        if v["brief"] and v["plain"]:
+            m = {arm: sum(x) / len(x) for arm, x in v.items()}
+            d[res["id"]] = m | {"d": m["brief"] - m["plain"]}
+    return {"per_question": d, "D": sum(x["d"] for x in d.values()) / len(d) if d else None,
+            "brief_ahead_on": sum(x["d"] > 0 for x in d.values()), "questions": len(d),
+            "probe_right": sum(probes), "probe_n": len(probes), "invalid_cells": invalid, "redraws": redrawn}
 
 
 def main() -> int:
@@ -302,7 +355,7 @@ def main() -> int:
         status = f"stopped on budget: {e}"
     finally:
         (a.out / "results.json").write_text(json.dumps(
-            {"status": status, "spent_usd": round(r.spent, 4), "results": results, "calls": r.calls}, indent=1))
+            {"status": status, "spent_usd": round(r.spent, 4), "summary": summarize(results), "results": results, "calls": r.calls}, indent=1))
 
     print(f"status: {status}")
     print(f"spent this run: ${r.spent:.4f} over {sum(not c['cached'] for c in r.calls)} billed calls, "
@@ -312,6 +365,8 @@ def main() -> int:
         print(f"\n{res['id']}: grader check gold={s['gold'].get('verdict')} wrong={s['wrong'].get('verdict')}; "
               f"floor={res['floor']['score'] and res['floor']['score'].get('verdict')}")
         for row in res["trials"]:
+            if "probe" in row:
+                print(f"  trial {row['trial']} probe right: {[p['right'] for p in row['probe']]}")
             for arm in ("brief", "plain"):
                 c = row[arm]
                 if "invalid" in c:
@@ -320,9 +375,10 @@ def main() -> int:
                 sc, co = c["score"], c["consult"]
                 print(f"  trial {row['trial']} {arm}: verdict={sc.get('verdict')} mechanism={sc.get('mechanism')} "
                       f"declined={sc.get('declined')} "
-                      f"probe={c['probe'].get('guess')} prompt_words={c['prompt_words']} "
+                      f"prompt_words={c['prompt_words']} "
                       f"consult_in={co['in']} consult_out={co['out']} served={co['model_served']} "
                       f"cost=${c['writer']['cost'] + co['cost']:.4f}")
+    print("\n" + json.dumps(summarize(results), indent=1))
     return 0 if status == "complete" else 2
 
 

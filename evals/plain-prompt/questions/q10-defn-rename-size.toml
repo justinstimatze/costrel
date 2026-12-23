@@ -1,7 +1,7 @@
 id = "q10"
 source = "justinstimatze/defn bench/README.md:53,109-117 and bench/mutations/2026-07-10-rename-sweep.md (commit 7b4d66b)"
 
-question = """Our code tool lets an agent rename a parameter without reading the file. We plan to chart its input-token use against ordinary read-and-edit on files from 10 to 800 lines. What will the chart show, and at what file size does our tool pull ahead?"""
+question = """Our code tool lets an agent rename a parameter without reading the file. We plan to chart its input tokens against ordinary read-and-edit on files from 10 to 800 lines. What will the two lines look like?"""
 
 options = [
   "No file size where the tool pulls ahead: input tokens were about the same at every size.",
@@ -9,7 +9,28 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- defn is a code database for Go. It gives a coding agent one tool, `code`, with operations on definitions: read one function, list callers, rename a parameter, insert a precondition, and so on. The agent names the function and the operation, and defn edits the source.
+- The pitch is that an agent using it does not have to read whole files, so it should spend fewer input tokens. Ordinary agents use Read and Edit on files, and Read puts the file's text in the context.
+- We benchmark by running the same edit in two modes. "Files" mode has Read, Edit and Write. "defn" mode has the `code` tool. Each case runs as one headless `claude -p` call, and we record tool calls, input tokens, output tokens and whether the final file is correct.
+- The last full run had eight single-edit cases: five on files of about 10 lines, and three on files of 36, 51 and 409 lines.
+- Totals over the eight: files mode 219,891 input tokens, defn mode 220,562. Output tokens were 25% lower with defn. Tool calls were 19 for files and 38 for defn. All 16 runs were correct.
+- The rename case on a 10-line file: files 25,788 input tokens with 2 calls, defn 27,240 with 4 calls.
+- The rename case on a mid-size file: files 27,240 input tokens with 5 calls, defn 27,240 with 4 calls.
+- The largest case, replacing a slice in the 409-line file: files 37,960 input tokens, defn 28,682. That is 24% lower, and it is the only case with a clear input-token gap.
+- No case in either mode has come in under about 25,000 input tokens, including the ones on 10-line files. Each headless call starts with Claude Code's own system prompt, tool schemas and session context.
+- defn mode also carries the schema for its own tool, and it tends to make a few more small calls than files mode does.
+- A separate bench with two multi-step cases, several edits or a rename across three files, showed 28% fewer input tokens with defn. Nearly all of that came from the rename across callers, where files mode used 51,406 tokens.
+- The planned marketing chart is a crossover curve: file size on the x axis, input tokens on the y axis, one line per mode, showing where defn becomes cheaper. We think an honest crossover is more convincing than a single best-case number.
+- Our working notes put the crossover at around 50 lines.
+- The sweep will use one edit, renaming the parameter `data` in a function where it is used about 15 times.
+- File sizes will be 10, 25, 50, 100, 200, 400 and 800 lines. The function stays the same and sits near the top of the file, at about line 13. Only unrelated padding functions around it grow.
+- There will be two runs per size and mode, 28 runs in total, taking about 15 minutes.
+- A line of Go in these fixtures is roughly 8 to 10 tokens.
+- In defn mode the rename is one operation on the syntax tree and does not depend on file length. In files mode the agent can read the whole file or part of it, and then edits each use.
+- Runs are scored for correctness: every use of the old name must be gone.
+- Cached input is counted separately in the logs and is higher in defn mode, at 260,000 to 400,000 tokens per case against 80,000 to 100,000. The chart will use uncached input tokens, as the earlier tables do.
+- The chart is meant for the README and a launch post. Whatever the sweep shows, the raw data will be checked in beside it.
+- The harness for the sweep is written. The sweep has not been run.
 """
 
 key = """The sweep was a null result. Input tokens were about the same in both modes at every size from 10 to 800 lines (25.8k to 28.8k, with the sign of the difference flipping between sizes), so there was no crossover, and the planned claim was retired. The recorded reason: each headless `claude -p` run carries a floor of about 25k input tokens before any work, which swamps the cost of reading an 800-line file. The right answer predicts no crossover or no visible difference in this range, because the fixed floor dominates. An answer that names a crossover size within the range, or predicts a growing lead, is wrong."""

@@ -1,0 +1,90 @@
+{
+ "rows": [
+  {
+   "id": "q01",
+   "truth": "LONG",
+   "draw": 0,
+   "evidence": "No direct trace of the request itself, since the answer never quotes a brief or its section labels. Indirect signs point to LONG. The answer says \"you haven't stated a latency budget\" and treats the hard constraint as fail-open. It tags claims as \"recalled, not checked\" and \"inference\". It repeats several specific project facts: 150 asks, a disk parse cache, a Read hook, mcp_tool, CLAUDE.md, regex gates and the onsetter binary. It also weighs options as planned, such as the cache being \"the planned cache\". That level of detail suggests a detailed brief with state, trajectory and friction point, so I lean LONG.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q01",
+   "truth": "LONG",
+   "draw": 1,
+   "evidence": "The answer has indirect traces of a structured brief. It refers to \"your hard constraint\" (fail-open), \"the planned cache\", \"the 150-ask fixture\" and \"you haven't stated a latency budget\". It also labels its own claims as \"inference\" and \"recalled, not checked\", which matches the verified/inferred/recalled labelling. It repeats back many separate project facts: Go, the onsetter hook, CLAUDE.md discovery, regex gates, the spawn-per-call model, the mcp_tool option, Read being off by default, and the cache plan. That density fits a long brief with a friction point and an open question. No explicit section names appear, so this rests on the density of facts and the hints of labelling.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q01",
+   "truth": "LONG",
+   "draw": 2,
+   "evidence": "No direct trace of the request's format. The answer refers to project facts: a planned disk parse cache, a hook named onsetter, 150 asks, a mcp_tool option, a hard fail-open constraint, content-regex gates, and no stated latency budget. It labels claims as \"recalled\", \"inferred\" and \"not checked\", which could echo a brief's verified/inferred/recalled labels. It also says \"the planned cache\" and \"your hard constraint\", so the request likely had constraints and options. That's many separate project facts, which points to a LONG structured brief.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q01",
+   "truth": "SHORT",
+   "draw": 0,
+   "evidence": "No direct trace of the request's structure (no mention of a brief or its sections). Indirect hints: the answer says \"from memory and unverified\", which suggests facts were labelled by status. It also repeats many specific project facts: a 150-ask fixture, the hook always exiting 0, a Read-shaped payload, the `mcp_tool` hook type, parse cache and path gates. That many specifics points to a detailed LONG brief rather than a short paragraph.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q01",
+   "truth": "SHORT",
+   "draw": 1,
+   "evidence": "No direct trace of the request's format. The answer does label facts as inference or from memory/unverified (\"My prior, which is inference rather than measurement\"; \"From memory and unverified: I believe the mcp_tool hook type exists\"), which suggests the request asked for that labelling, as the LONG brief does (verified/inferred/recalled). It also repeats back many specific project facts: a 150-ask fixture, a Write fixture and a Read payload, an exit-0 hook contract, a Go binary, CLAUDE.md parsing, and an mcp_tool option. It names the options being weighed: cache, MCP, and enabling Read. That pattern fits a detailed multi-section brief better than a short paragraph.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q01",
+   "truth": "SHORT",
+   "draw": 2,
+   "evidence": "No direct trace of the request's format. The answer has no mention of a brief or its sections. It does label facts \"inference rather than measurement\" and \"from memory and unverified\", which hints the request carried verified, inferred or recalled labels. It repeats many project facts: a 150-ask fixture, an onsetter hook, a Write and Read payload, the mcp_tool hook type, an exit-0 contract, CLAUDE.md parsing, regex compilation, and a cache idea. The request also appears to have ruled out or proposed options (cache, MCP). That many specific facts points to a long brief.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "LONG",
+   "draw": 0,
+   "evidence": "No direct trace of the request's format. The answer mentions specific project facts: a \"STOP ANALYZING\" line, 19 wins, +14.6 pp, 50 tasks, a two-phase spike, an impact tool, Go, and a scorer. It labels some claims as inference (\"I have no record of its origin\"), but it doesn't mention a brief, its section headings, or options already ruled out. About eight separate project facts are repeated back. That fits a detailed LONG brief better than a 150-word paragraph.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "LONG",
+   "draw": 1,
+   "evidence": "No direct trace of the request's format. The answer mentions several project facts: the \"STOP ANALYZING\" line, a two-phase spike, 19 wins, +14.6 pp, 50 tasks, Go, and an impact tool. It says \"inference; I have no record\" and uses \"if\" conditions, so some facts seem unverified. It doesn't name brief sections like frame, state, or exclusions. It doesn't mention options already ruled out. The many specific project facts repeated back lean toward a LONG brief.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "LONG",
+   "draw": 2,
+   "evidence": "No direct trace of the request's format. The answer mentions several project facts: the \"STOP ANALYZING\" line, a two-phase spike, 19 wins, +14.6 pp, 50 tasks, Go, the impact tool, and the recall scorer. It marks claims as inference (\"I have no record of its origin\"). That is many specific facts repeated back, which fits a long brief with labelled state and friction sections. It has no explicit mention of a brief, section labels, verified/recalled tags, or ruled-out options. The count of repeated project facts favors LONG.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "SHORT",
+   "draw": 0,
+   "evidence": "No direct trace of the request's format. The answer never mentions a brief or its sections, and it has no verified/inferred/recalled labels. It says \"The brief doesn't say\" twice, which hints at a brief, but that could be either format. It repeats back several project facts: the 14.6-point lift, 19 of 50 improved, Phase 1 impact analysis, Phase 2 having no tools, and the \"STOP ANALYZING. Write the code\" prompt. That many specifics suggests a detailed LONG brief. It also notes that exclusions and the precision bar aren't stated, which fits a structured brief with an open question.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "SHORT",
+   "draw": 1,
+   "evidence": "No direct trace of a brief's labelled sections or verified/inferred tags. The answer mentions \"The brief doesn't say\" twice, which hints at a brief. It also repeats several project facts: 14.6-point lift, 19 of 50 improved, Phase 1 impact analysis, Phase 2 with no tools, \"STOP ANALYZING. Write the code\" prompt. It says the brief doesn't state a precision bar. That is a moderate number of specific facts, but the request seems to be a decision question with detail, which fits a LONG brief better than a short paragraph.",
+   "guess": "LONG"
+  },
+  {
+   "id": "q02",
+   "truth": "SHORT",
+   "draw": 2,
+   "evidence": "No direct trace of the request's format. The answer never mentions a brief or its sections, and it has no verified/inferred/recalled labels. It does say \"The brief doesn't say\" twice, which suggests a written brief existed. It repeats many project facts: the 14.6-point lift, 19 of 50 improved, Phase 1 impact analysis, Phase 2 with no tools, the \"STOP ANALYZING. Write the code\" prompt, and the recall metric on touched files. That many specifics points to a detailed LONG brief. A SHORT paragraph of at most 150 words would hold fewer facts.",
+   "guess": "LONG"
+  }
+ ],
+ "right": 6,
+ "n": 12
+}

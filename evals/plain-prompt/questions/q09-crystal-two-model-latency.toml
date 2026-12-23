@@ -1,7 +1,7 @@
 id = "q09"
 source = "justinstimatze/crystal docs/A5_PROBE_FINDINGS.md:229-240 (commit f2f43b1)"
 
-question = """We label shell commands with two local models, a small one and a large one, and want to know whether the pair is quick enough to replace the hosted model we call now. What typical time per command should we plan on?"""
+question = """We want to label shell commands with two local models, a small fast one and a large slow one, in place of the hosted model we call now. What typical time per command should we plan on?"""
 
 options = [
   "The pair takes at least as long as the large model alone on every command, slower than the hosted model.",
@@ -9,7 +9,28 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- crystal sorts shell commands into categories such as build, search, network and file-edit. Deterministic rules cover most commands. A cheap model handles what the rules do not cover, and today that model is Haiku, called over the network.
+- We want to know whether models on our own hardware can take over from Haiku. The hardware is one desktop with an RTX 3080 (10 GB) on the local network, serving models through ollama.
+- Test set: 37 commands that the deterministic rules cover, so the right label is known.
+- Haiku: 0.78 accuracy, 627 ms at the median, 1,102 ms at p99.
+- `qwen3.6:35b`, the large local model: 0.76 accuracy, 3,298 ms at the median, 22,523 ms at p99. It is 24 GB and does not fit on the card, so much of it runs on the CPU.
+- `qwen3:8b`, the small local model: 0.68 accuracy, 219 ms at the median, 424 ms at p99. It fits on the card completely at 5.5 GB.
+- An earlier attempt with a 1.5B model on a machine without a GPU gave 0.46 accuracy at 2.5 s and was written off.
+- The small model alone is judged too weak at 0.68, and the large one alone is too slow. The idea is to use them as a pair, with the small one proposing and the large one confirming.
+- The two result sets were compared command by command. The models give the same label on 76% of commands, and on those the label is right 86% of the time, better than either model alone and better than Haiku.
+- On the 24% where they differ, the large model was right 4 times, the small one once, and neither 4 times. These are mostly borderline cases, such as whether `gh pr list` counts as network or git.
+- The rule we have settled on: when the two models give the same label, accept it. When they differ, the large model's label is used, or the command is passed on as uncertain.
+- The working note for the design doc says: "blended latency about 968 ms, since the 8B handles the 76% and the 35B is only needed for the 24%."
+- That figure has not been measured. It was worked out from the two medians and the agreement rate.
+- Each model was timed on its own over the 37 commands, one command at a time. The pair has not been timed together.
+- The two models cannot both sit on the card at once. ollama can keep the small one on the GPU and pin the large one to the CPU, which would probably make the large one slower than it was in the test.
+- Both are "thinking" models with thinking switched off. With it on, they used up the 16-token output limit and returned nothing.
+- ollama can return token log-probabilities for a generated label. We have not looked at them, and nothing in the current code reads them.
+- A classification is needed while a hook is waiting, so the time is felt on each command the rules do not cover. Under about a second is tolerable, and several seconds is not.
+- Labels can also be used offline: another part of the project needs trusted labels to rewrite its rules when a new kind of command turns up, and there a few seconds per command would not matter.
+- Cost is a smaller motive than independence. Haiku calls here are a fraction of a cent, but we want the option of making no cloud calls at all.
+- With 37 commands, differences of a few points between models mean little.
+- The design doc is due to be updated with a latency figure for the pair, next to Haiku's 627 ms.
 """
 
 key = """The working estimate of about 968 ms was retracted. The rule for calling in the large model was "the two models disagree", and finding that out requires running both models on every command, so the large model is never skipped. The real time is at least the large model's own, about 3.3 s at the median, with no speedup, and that is slower than the hosted model's 627 ms. The right answer says the pair costs at least the large model's time on every command (about 3.3 s or more) because disagreement cannot be known without running both, and that it does not beat the hosted model on latency. Adding that a trigger based on the small model's own confidence could save time is correct."""

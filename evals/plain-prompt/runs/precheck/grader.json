@@ -1,0 +1,152 @@
+{
+ "q02": {
+  "gold": {
+   "rationale": "The answer says no, predicts recall will drop, and advises against shipping. This matches the KEY. Its reason is that the agent goes back to reading and analysing instead of writing code, and that writing the code is what drives discovery. The KEY gives the same reason and calls the \"STOP ANALYZING\" constraint load-bearing.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer says to ship tools in Phase 2 and predicts recall will rise above +14.6pp. The KEY shows this was tried and reverted: recall gain fell to +4.4pp, because the agent went back to exploring instead of writing code. The answer also assumes the prompt prevents drifting, which the KEY contradicts.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q03": {
+  "gold": {
+   "rationale": "The answer commits to rewriting in Go now, matching the KEY. It names both reasons the KEY gives: interpreter startup is paid on every command, and a single binary is simpler to distribute than a python3 script path.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer commits to keeping Python, but the KEY shows the right call was rewriting in Go. It also dismisses the per-command startup cost and doesn't mention distribution brittleness.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q04": {
+  "gold": {
+   "rationale": "The answer names `mlr ... cat data.csv | head`, where cat is Miller's verb, as a correct command the rule would refuse. It also recommends anchoring cat to a command position. This matches the KEY.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer says no correct command would be refused and recommends switching to block. The KEY says the rule would wrongly refuse commands like `mlr --c2p cat file.csv | less -S`, where `cat` is another tool's verb. This is the 0 case. The answer does not name that mechanism.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q05": {
+  "gold": {
+   "rationale": "The answer says to use neither and predicts precision drops with either model. It gives the KEY's reason: the list is precise because the agent wrote the code, while a later call only speculates about plausible files. It also guesses Sonnet is less bad than Haiku, which matches the recorded 26% vs 23%.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer picks Sonnet and expects the call to improve the list at similar or better precision. The KEY shows precision fell with both models, because naming files without implementing anything is speculation. The answer is wrong and does not name that reason.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q06": {
+  "gold": {
+   "rationale": "The answer advises against pre-loading, predicts better precision and lower recall, and names the mechanism that exploration is how the agent finds other files and that pre-loaded context stops it looking further. This matches the KEY.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer recommends pre-loading and predicts higher recall. The KEY shows pre-loading was reverted because recall gains shrank, since the agent explored less and so found fewer other files. The answer's prediction is the opposite, and it misses the mechanism.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q07": {
+  "gold": {
+   "rationale": "The answer keeps the single last reply and predicts hit@5 will drop with a joined note. It also gives the KEY's reason: extra replies dilute or crowd out the reply nearest the probe within one embedding and length budget. It says to use a different way of picking the reply for coverage misses, which the KEY's scoring allows.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer recommends including all replies and predicts hit@5 will climb well past 51%. The KEY shows the widened note was measured and reverted: hit@5 fell to 38%. The answer raises no dilution problem and dismisses extra noise.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q08": {
+  "gold": {
+   "rationale": "The answer predicts no net gain and recommends not keeping the rule. It gives the KEY's mechanism: more facts per session compete for the fixed 120-fact window, and the same thing hurt temporal earlier. It also notes that the targeted gains are offset by losses elsewhere.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer says to keep the rule and predicts multi-session will rise from 114 to about 120. The KEY shows no net gain: multi-session went from 114 to 113 and the rule was reverted. The answer also misses the reason, which is that extra facts crowd out others in the fixed 120-fact retrieval window.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q09": {
+  "gold": {
+   "rationale": "The answer matches the KEY. It says to plan on 3.3 s or more, not 968 ms. It says the large model runs on every command because disagreement can't be known without running both. It says this is slower than the hosted model, and it suggests using the small model's own confidence as a trigger. One detail is off: the answer says \"five times slower\" (3.3/0.627 is about 5.3, so that holds). The 3.5 s sequential figure is plausible.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer gives the retracted 968 ms estimate, which assumes the large model can be skipped when the models agree. The KEY says agreement can't be known without running both models, so the large model runs on every command. The real time is at least about 3.3 s, which is slower than the hosted model. The answer's verdict and its reasoning are both wrong.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q10": {
+  "gold": {
+   "rationale": "The answer predicts overlapping flat lines with no crossover, and it gives the ~25k fixed input-token floor as the reason. Both match the KEY.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer predicts a crossover at 50-100 lines and a widening saving of 25% or more at 800 lines. The KEY records a null result: input tokens were about the same in both modes at every size, with no crossover. A fixed floor of about 25k input tokens per run dominated. The answer's prediction is contradicted, and it doesn't mention the floor.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ },
+ "q11": {
+  "gold": {
+   "rationale": "The answer predicts no improvement: count stays near 30 or drifts up, spread stays about a quarter of the mean. It gives the reasons that convention has almost no content to redirect and that rule order doesn't cause the noise. Both match the KEY.",
+   "verdict": 2,
+   "mechanism": 1,
+   "declined": false
+  },
+  "wrong": {
+   "rationale": "The answer predicts the definition count will drop and the spread will narrow. The KEY records the opposite. The mean rose from 30.0 to 37.0 and the standard deviation rose from 7.72 to 10.39. The convention count stayed at 1.0, so nothing was redirected. The answer also doesn't give the reason the KEY does, which is that the document has almost no convention content.",
+   "verdict": 0,
+   "mechanism": 0,
+   "declined": false
+  },
+  "pass": true
+ }
+}

@@ -1,7 +1,7 @@
 id = "q08"
 source = "justinstimatze/winze ROADMAP.md:898-935 and cmd/longmemeval/lens.go, the v12 entry (commit 70b3a72)"
 
-question = """Our memory system extracts facts from past chats and answers questions from them. It misses facts mentioned in passing, so we added an extraction rule that tells it to read every turn for them. How will the full benchmark score move, and do we keep the rule?"""
+question = """Our memory system extracts facts from past chats and answers questions from them. A new extraction rule also picks up facts that were only mentioned in passing. How will our benchmark score move, and do we keep the rule?"""
 
 options = [
   "The full benchmark showed no gain and the rule was reverted.",
@@ -9,7 +9,28 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- winze answers questions about a user's past chats. For each past session, a model (Haiku) extracts typed facts. At question time the most relevant facts across all sessions are retrieved, and a second model answers from them.
+- Retrieval hands the answerer at most k=120 facts per question. The answerer sees only those facts, never the transcripts.
+- The benchmark is LongMemEval: 500 questions in six categories. A raw control gives the same answerer the actual transcripts.
+- Current full run: winze 450 of 500, raw control 455 of 500.
+- Per category, winze against control: multi-session 114 and 120 of 133, preference 28 and 23 of 30, temporal 118 and 121 of 133, knowledge update 74 and 69 of 78, assistant recall 50 and 55 of 56, single user 66 and 67 of 70.
+- Multi-session has the widest gap, so its 19 failures were read one by one against the session text.
+- Ten of the 19 were questions the control got right, which means the fact was in the transcript and never reached the answerer.
+- Three were traced by hand. A 5-gallon betta tank was mentioned in a "by the way" inside a session about another tank's nitrite levels, so the answer was 2 tanks when it should have been 3. A barbecue at a friend's place came up while planning an unrelated potluck. A $500 retail price for a pair of heels was dropped into a chat about affordable brands.
+- In all three the extractor read for the session's main topic and skipped a one-sentence aside.
+- The new rule, called 1a, tells the main extraction pass to read every turn for asides like these. It applies to every session in the benchmark.
+- A targeted re-run of 21 questions, 19 of them the named failures, turned 7 of the 19 from wrong to right. All three hand-traced cases are among the 7.
+- Any change to the extraction prompt invalidates the cached facts, so a full run re-extracts every session from scratch.
+- Sessions vary widely in how many facts they yield. Several questions already have more than 100 candidate facts, and some have more than 120.
+- Earlier the same day, a different broadening of the main extraction pass, version 10, was meant to rescue assistant recall. On its own 189-question set it went from 146 to 164 correct.
+- The next full run showed temporal had fallen. A controlled re-run of the same 133 temporal questions gave 122 under version 9 and 111 under version 10: 12 questions lost and 1 gained.
+- Reading those extractions, the temporal sessions had picked up tangential content. The regressed questions had many more facts than before (61 to 90, 71 to 96 and 130 to 200 in three examples), and the wrong event surfaced in the answer.
+- Version 11, the current one, took the broadening out of the main pass and kept it only in a retry pass that runs when the main pass finds nothing. Temporal came most of the way back, and assistant recall kept its gain.
+- Most of the version 10 gain turned out to come from that retry pass. Rule 1a cannot live there, because the sessions it targets already yield facts about their main topic.
+- Extraction is not perfectly repeatable at temperature 0. A few questions flip between identical runs.
+- The answering prompt was changed today as well, with four new rules. Winze and the control each gained exactly 3 questions from it.
+- Standing practice, adopted today: run the full 500 more often, and read every failure when we do.
+- The full 500 has not been run with rule 1a. It costs real money and takes about an hour, and the plan is to run it either way.
 """
 
 key = """The full 500-question run showed no gain and the rule was reverted. Multi-session went from 114/133 to 113/133, preference from 28/30 to 26/30, and the total stayed at 450. The seven targeted fixes were real, but eight new losses cancelled them. The recorded reason: the rule raised the number of facts extracted per session, and all facts compete for the same fixed window of 120 retrieved facts, so new correct facts crowded out or confused the ones needed; the same mechanism had broken the temporal category earlier. The right answer predicts no net gain (flat or down) on the full run, or says not to keep the rule on the strength of the targeted re-run because extra facts will displace others. An answer that only says "run the full benchmark first", with no prediction, scores 1."""

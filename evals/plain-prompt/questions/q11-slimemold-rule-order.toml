@@ -1,7 +1,7 @@
 id = "q11"
 source = "justinstimatze/slimemold benchmarks/variance/README.md:117-130 (commit 94cce51); prompt change in commit 6c3a255, revert in 109e9ef"
 
-question = """Our claim classifier's "definition" label is the one whose count varies most between identical runs. We think it catches claims that belong under "convention", so the next prompt checks convention first. What will that do to the definition count and its run-to-run spread?"""
+question = """Our claim classifier's "definition" label is the one whose count varies most between identical runs. The next prompt checks the "convention" rule before the "definition" rule. What will that do to the definition count and its run-to-run spread?"""
 
 options = [
   "The definition count did not fall and its spread did not narrow; the change was reverted.",
@@ -9,7 +9,30 @@ options = [
 ]
 
 packet = """
-@@PACKET@@
+- slimemold reads a document or conversation, uses a model to extract the claims in it, and builds a graph of which claims support which. Each claim gets a "basis" label that says how it was established.
+- The labels are research, empirical, convention, definition, deduction, analogy, assistant output, assumption and vibes. Vibes is the fallback for a claim with no stated support.
+- The label is chosen by a numbered decision tree in the extraction prompt. The model is told to go down the list and take the first rule that fits.
+- In the current prompt, version 8, rule 3 is definition: "Does the claim explicitly define a term or concept ("X is defined as Y", "by 'Z' we mean...", "we use 'X' to refer to Y")?" Rule 4 is convention: "Does the claim declare a project/organization policy or adopted practice ("this project uses X", "agents must Y", "we track work in Z")?"
+- We have a harness that runs the same document through extraction five times and reports the mean and standard deviation of each count. The document is the project's own README.
+- Under version 7: 275 claims per run with a standard deviation of 9.8, and 484 edges with 18.8. Both are stable, at under 4% of the mean.
+- Under version 7, definition had a mean of 29.2 and a standard deviation of 8.13, or 28% of the mean. Vibes was 192.4 with 10.69 (5.5%), research 28.2 with 2.04 (7%), analogy 12.6 with 1.85 (15%) and deduction 9.8 with 1.33 (14%).
+- Assumption, empirical and convention each had small counts on this document, fewer than 3 per run. We set those aside because relative noise on tiny counts means nothing.
+- On another test document, an essay by Sokal, definition varied by 62% of its mean. A third, by Marinetti, has almost no definitions.
+- Version 8 was the first attempt at this problem. It added the example phrasings to rule 3 and a paragraph on the difference: a definition declares what a term means, a convention declares what we do.
+- Five runs of version 8 gave definition a mean of 30.0 and a standard deviation of 7.72, or 26%. We call that neutral.
+- Our diagnosis: rule 3 runs before rule 4, and its example "we use 'X' to refer to Y" looks just like a convention, so convention claims are being taken by the definition rule before the convention rule is reached.
+- Proposed version 9: swap the two, so convention is rule 3 and definition is rule 4, and drop the "we use 'X' to refer to Y" example from the definition rule. Nothing else in the prompt changes.
+- The paragraph that explains the difference between the two labels stays.
+- Differences between versions count as real when they exceed about twice the standard deviation of that metric. For definition that is a wide band, about 15 claims.
+- Everything after extraction is deterministic. The same graph always gives the same findings, so all of the variation comes from the model's extraction step.
+- Claims are also split differently from run to run. A sentence that becomes one claim in one run can become two in the next.
+- For findings that name particular claims, the overlap between runs is small even when the counts look steady.
+- The extraction model is Sonnet 4.6. There is no fixed seed.
+- Changing the prompt version invalidates cached extractions, so every document is extracted again the next time it is loaded.
+- Five runs on the README cost $2 to $3 and take 15 to 25 minutes.
+- Definition matters downstream because a claim labelled as a definition is not flagged as unsupported, while one labelled as vibes is. A swing of ten definitions moves the number of warnings a user sees.
+- Two other ideas have been mentioned and not tried: a separate second pass that only relabels definitions, and running extraction several times and taking a vote.
+- Version 9 is a two-line edit, and it has not been run.
 """
 
 key = """The reorder was tried over five runs and reverted. The definition count did not fall: its mean went from 30.0 to 37.0. Its spread did not narrow: standard deviation went from 7.72 to 10.39, or 26% to 28% of the mean. The convention count stayed at 1.0 in all five runs, so the new order redirected nothing. With five runs per version the rise itself is within noise; what the record settles is that the change did not help. The recorded reading: the document has almost no convention content to redirect, and wording changes do not move this noise floor. The right answer predicts no improvement (count not lower, spread not narrower), or says the reorder will not help because few claims there are really conventions or because the noise is not caused by rule order."""
