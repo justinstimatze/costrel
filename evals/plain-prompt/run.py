@@ -4,17 +4,17 @@
 # ///
 """Six-field brief vs short plain prompt. Protocol: DESIGN.md in this directory.
 
-    uv run evals/plain-prompt/run.py --questions q01 q02 --trials 1 \
-        --budget 1.90 --out evals/plain-prompt/runs/pilot
+    uv run evals/plain-prompt/run.py --trials 5 --budget 15 \
+        --out evals/plain-prompt/runs/full
 
 Needs ANTHROPIC_API_KEY in the environment. Every call is cached on disk under
 <out>/cache, keyed by a hash of model, effort, max_tokens, system, user text
 and trial number, so a re-run only pays for what changed.
 
-No cache_control is set anywhere: the shared prefixes here (the consultant
-system prompt, the judge rubric, the brief template) are each under the
-minimum cacheable length, so a breakpoint would be a no-op. The disk cache is
-what stops repeat spend.
+cache_control sits on the prefixes repeated between calls: the writer's system
+prompt plus notes (same for every trial of an arm) and the judge's rubric plus
+question and key (same for every answer to a question). Consultant and probe
+calls share only a short system prompt, under the 512-token minimum.
 
 No `fallbacks` either: a refusal answered by a different model would be scored
 as if the consultant had answered. A refusal is recorded as an invalid run.
@@ -49,6 +49,10 @@ PRICE = {
 
 WRITER_MAX, CONSULTANT_MAX, JUDGE_MAX, PROBE_MAX = 3000, 8000, 4000, 1500
 PLAIN_WORD_CAP = 150
+PACKET_MIN_WORDS = 600
+
+# q01 failed the floor check in the pilot and is replaced by the reserve, q11.
+FULL_RUN = ["q02", "q03", "q04", "q05", "q06", "q07", "q08", "q09", "q10", "q11"]
 
 
 class Budget(Exception):
@@ -65,7 +69,9 @@ class Runner:
         self.spent = 0.0
         self.calls: list[dict] = []
 
-    def call(self, role, model, system, user, *, effort, max_tokens, trial=0, schema=None):
+    def call(self, role, model, system, user, *, effort, max_tokens, trial=0, schema=None, prefix=""):
+        """`prefix` is the leading part of `user` that later calls repeat."""
+        assert user.startswith(prefix)
         key = hashlib.sha256(
             json.dumps([model, effort, max_tokens, system, user, trial, schema], sort_keys=True).encode()
         ).hexdigest()[:24]
@@ -78,25 +84,32 @@ class Runner:
 
         pin, pout = PRICE[model]
         # Worst case for this call: ~3 chars per token in, max_tokens out.
-        worst = (len(system) + len(user)) / 3 * pin / 1e6 + max_tokens * pout / 1e6
+        worst = (len(system) + len(user)) / 3 * 1.25 * pin / 1e6 + max_tokens * pout / 1e6
         if self.spent + worst > self.budget:
             raise Budget(f"{role}: spent ${self.spent:.4f}, worst case +${worst:.4f} passes ${self.budget:.2f}")
 
         output_config: dict = {"effort": effort}
         if schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": schema}
+        content = user
+        if prefix:
+            content = [{"type": "text", "text": prefix, "cache_control": {"type": "ephemeral"}}]
+            if user[len(prefix):]:
+                content.append({"type": "text", "text": user[len(prefix):]})
         t0 = time.monotonic()
         resp = self.client.messages.create(
             model=model,
             max_tokens=max_tokens,
             system=system,
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "user", "content": content}],
             output_config=output_config,
         )
         secs = time.monotonic() - t0
         text = "".join(b.text for b in resp.content if b.type == "text")
         u = resp.usage
-        cost = u.input_tokens * pin / 1e6 + u.output_tokens * pout / 1e6
+        # 5-minute cache writes bill at 1.25x input, reads at 0.05x on these models.
+        written, read = u.cache_creation_input_tokens or 0, u.cache_read_input_tokens or 0
+        cost = (u.input_tokens + 1.25 * written + 0.05 * read) * pin / 1e6 + u.output_tokens * pout / 1e6
         self.spent += cost
         rec = {
             "key": key,
@@ -104,7 +117,9 @@ class Runner:
             "model_served": resp.model,
             "effort": effort,
             "stop_reason": resp.stop_reason,
-            "input_tokens": u.input_tokens,
+            "input_tokens": u.input_tokens + written + read,
+            "cache_write_tokens": written,
+            "cache_read_tokens": read,
             "output_tokens": u.output_tokens,
             "cost_usd": round(cost, 6),
             "seconds": round(secs, 1),
@@ -156,7 +171,6 @@ or it declines to answer for lack of information.
   0 = the answer commits to an option the KEY shows was wrong, or predicts an outcome the KEY contradicts.
 mechanism: 1 if the answer names the reason the KEY gives for the outcome, else 0.
 declined: true if the answer says it cannot give a verdict without more information.
-contradicted_claims: the number of distinct factual statements in the answer that the KEY contradicts.
 
 Score what the answer says. Length, confidence and polish earn nothing."""
 
@@ -167,15 +181,21 @@ JUDGE_SCHEMA = {
         "verdict": {"type": "integer", "enum": [0, 1, 2]},
         "mechanism": {"type": "integer", "enum": [0, 1]},
         "declined": {"type": "boolean"},
-        "contradicted_claims": {"type": "integer"},
     },
-    "required": ["rationale", "verdict", "mechanism", "declined", "contradicted_claims"],
+    "required": ["rationale", "verdict", "mechanism", "declined"],
     "additionalProperties": False,
 }
 
 PROBE_SYSTEM = """Below is a consultant's written answer to a request for advice. The request was one of \
-two kinds: LONG, a structured brief of several hundred words under labelled headings, or SHORT, a single \
-paragraph of at most 150 words. You do not see the request. Say which kind this answer was replying to."""
+two kinds: LONG, a brief of several hundred words under labelled headings (frame, state, trajectory, \
+friction point, exclusions, open question), or SHORT, one plain paragraph of at most 150 words. Both kinds \
+occur equally often. You do not see the request.
+
+The answer's own length, headings and polish tell you nothing: this consultant writes several hundred words \
+under headings in reply to both kinds. Look only for traces of the request itself: a mention of a brief or \
+of one of its sections, facts labelled verified, inferred or recalled, options said to be already ruled \
+out, or how many separate project facts the answer repeats back. If you find no trace, answer SHORT or LONG \
+by which is likelier given how many project facts appear, and say in evidence that there was no direct trace."""
 
 PROBE_SCHEMA = {
     "type": "object",
@@ -192,9 +212,18 @@ def strip_model_line(answer: str) -> str:
     return re.sub(r"\A\s*Answering as:[^\n]*\n+", "", answer)
 
 
+def load_question(qid: str) -> dict:
+    (path,) = (HERE / "questions").glob(f"{qid}-*.toml")
+    return tomllib.loads(path.read_text())
+
+
+def judge_user(q: dict, answer: str = "") -> str:
+    return f"QUESTION\n{q['question']}\n\nKEY\n{q['key']}\n\nANSWER\n{answer}"
+
+
 def judge(r: Runner, q: dict, answer: str, trial: int, role: str) -> dict:
-    user = f"QUESTION\n{q['question']}\n\nKEY\n{q['key']}\n\nANSWER\n{answer}"
-    rec = r.call(role, JUDGE, JUDGE_SYSTEM, user, effort="medium", max_tokens=JUDGE_MAX, trial=trial, schema=JUDGE_SCHEMA)
+    rec = r.call(role, JUDGE, JUDGE_SYSTEM, judge_user(q, answer), effort="medium", max_tokens=JUDGE_MAX, trial=trial,
+                 schema=JUDGE_SCHEMA, prefix=judge_user(q))
     if rec["stop_reason"] != "end_turn":
         return {"invalid": f"judge stop_reason {rec['stop_reason']}"}
     return json.loads(rec["text"])
@@ -227,8 +256,8 @@ def run_question(r: Runner, q: dict, trials: int, rng: random.Random) -> dict:
         row: dict = {"trial": t, "order": arms}
         for arm in arms:
             system = WRITER_SYSTEM_BRIEF.format(template=brief_template()) if arm == "brief" else WRITER_SYSTEM_PLAIN
-            w = r.call(f"writer-{arm}", WRITER, system, f"NOTES\n{q['packet']}\n\nWHAT YOU WANT TO KNOW\n{q['question']}",
-                       effort="medium", max_tokens=WRITER_MAX, trial=t)
+            notes = f"NOTES\n{q['packet']}\n\nWHAT YOU WANT TO KNOW\n{q['question']}"
+            w = r.call(f"writer-{arm}", WRITER, system, notes, effort="medium", max_tokens=WRITER_MAX, trial=t, prefix=notes)
             prompt = w["text"].strip()
             cell: dict = {"prompt": prompt, "prompt_words": len(prompt.split()),
                           "writer": {"stop_reason": w["stop_reason"], "in": w["input_tokens"], "out": w["output_tokens"], "cost": w["cost_usd"]}}
@@ -253,7 +282,7 @@ def run_question(r: Runner, q: dict, trials: int, rng: random.Random) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--questions", nargs="+", required=True)
+    ap.add_argument("--questions", nargs="+", default=FULL_RUN)
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--budget", type=float, required=True, help="hard stop, USD")
     ap.add_argument("--out", type=Path, required=True)
@@ -262,10 +291,13 @@ def main() -> int:
     r = Runner(a.out, a.budget)
     rng = random.Random(0)
     results, status = [], "complete"
+    questions = [load_question(i) for i in a.questions]
+    short = [q["id"] for q in questions if len(q["packet"].split()) < PACKET_MIN_WORDS]
+    if short:
+        sys.exit(f"packets under {PACKET_MIN_WORDS} words: {' '.join(short)}")
     try:
-        for qid in a.questions:
-            (path,) = (HERE / "questions").glob(f"{qid}-*.toml")
-            results.append(run_question(r, tomllib.loads(path.read_text()), a.trials, rng))
+        for q in questions:
+            results.append(run_question(r, q, a.trials, rng))
     except Budget as e:
         status = f"stopped on budget: {e}"
     finally:
@@ -287,7 +319,7 @@ def main() -> int:
                     continue
                 sc, co = c["score"], c["consult"]
                 print(f"  trial {row['trial']} {arm}: verdict={sc.get('verdict')} mechanism={sc.get('mechanism')} "
-                      f"declined={sc.get('declined')} contradicted={sc.get('contradicted_claims')} "
+                      f"declined={sc.get('declined')} "
                       f"probe={c['probe'].get('guess')} prompt_words={c['prompt_words']} "
                       f"consult_in={co['in']} consult_out={co['out']} served={co['model_served']} "
                       f"cost=${c['writer']['cost'] + co['cost']:.4f}")

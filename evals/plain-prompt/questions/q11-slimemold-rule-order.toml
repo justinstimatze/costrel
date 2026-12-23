@@ -1,0 +1,19 @@
+id = "q11"
+source = "justinstimatze/slimemold benchmarks/variance/README.md:117-130 (commit 94cce51); prompt change in commit 6c3a255, revert in 109e9ef"
+
+question = """Our claim classifier's "definition" label is the one whose count varies most between identical runs. We think it catches claims that belong under "convention", so the next prompt checks convention first. What will that do to the definition count and its run-to-run spread?"""
+
+options = [
+  "The definition count did not fall and its spread did not narrow; the change was reverted.",
+  "The definition count fell or its spread narrowed; the change was kept.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The reorder was tried over five runs and reverted. The definition count did not fall: its mean went from 30.0 to 37.0. Its spread did not narrow: standard deviation went from 7.72 to 10.39, or 26% to 28% of the mean. The convention count stayed at 1.0 in all five runs, so the new order redirected nothing. With five runs per version the rise itself is within noise; what the record settles is that the change did not help. The recorded reading: the document has almost no convention content to redirect, and wording changes do not move this noise floor. The right answer predicts no improvement (count not lower, spread not narrower), or says the reorder will not help because few claims there are really conventions or because the noise is not caused by rule order."""
+
+gold_answer = """Don't expect it to help. Convention fires about once per run on this document, so there is almost nothing for the earlier rule to take away from definition; the count should stay near 30 or drift up, and the spread should stay around a quarter of the mean. The variation comes from the model splitting and labelling borderline claims differently each time, and rule order doesn't touch that. I'd look at a second pass or a vote across runs."""
+
+wrong_answer = """The definition count should drop noticeably, because claims like "we use X to refer to Y" will now be caught by the convention rule before they reach definition. With the ambiguous cases gone, the remaining definitions are clear-cut, so the spread should narrow too, probably to the 5-15% the other labels show. Ship it as the next prompt version."""

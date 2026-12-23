@@ -1,0 +1,19 @@
+id = "q05"
+source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:9-18, entry 'Follow-up LLM call after spike (2026-04-03)' (commit ee242e2)"
+
+question = """After our agent prototypes a change, we list the files it touched. We can add one cheap model call that reads summaries of that work and names what the engineer missed. Should we use Haiku or Sonnet for it, and what will it do to the quality of the list?"""
+
+options = [
+  "The list got worse with both models and the call was removed.",
+  "The list got better with at least one of the models and the call was kept.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The follow-up call was built, tested with both models, and removed. Average task precision was 30% without it, 23% with Haiku and 26% with Sonnet, so both were worse than no call at all. The recorded reason: naming files that might be affected without implementing anything is speculation, and the spike's precision comes from actually writing the code. The right answer says to use neither, or predicts that the list gets less precise with either model. An answer that picks a model and expects a better list is wrong."""
+
+gold_answer = """Neither. I'd leave the call out. The files on your list are there because the agent had to touch them to write the change; a model reading summaries afterwards has no such constraint and will name plausible files. Expect precision to drop below the 30% you have now with either model, less with Sonnet than Haiku."""
+
+wrong_answer = """Use Sonnet. It reasons about dependencies better than Haiku, and with the summaries in front of it, it will catch the callers and fringe files the prototype missed. One call costs very little against the spike itself, and the list should get more complete at about the same precision or better."""

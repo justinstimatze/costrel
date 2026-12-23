@@ -1,0 +1,19 @@
+id = "q07"
+source = "justinstimatze/winze ROADMAP.md:40 (commit 70b3a72)"
+
+question = """We index one short note per past session so later questions can find it. The note is currently the assistant's last substantial reply before the point we test from. Should it hold all of the assistant's substantial replies up to that point instead, within the same kind of length cap?"""
+
+options = [
+  "Retrieval got worse with all the replies in the note, and it went back to the single last reply.",
+  "Retrieval got better with all the replies in the note, and that became the note format.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """Widening the note was built, measured and reverted. hit@5 fell from 51-53% to 38% and median rank went from 5 to 11 on the same N=150 harness. Filling the length budget from the newest reply backward recovered only to 42%. The recorded reading: the single reply nearest the probe is the strongest signal, and joining other replies into the same budget pushes it out or dilutes it; one turn beats several at these note sizes. The right answer says to keep the single last reply, or predicts that hit@5 will fall or fail to improve with the joined note. Suggesting several separate notes per session, or choosing the reply by topic, is compatible with a right answer as long as it rejects the joined note."""
+
+gold_answer = """Keep the single last reply. One note has one embedding and one length budget, so every extra reply you join in weakens or crowds out the one closest to the question, which is the one earning your 51%. I'd expect hit@5 to drop, and still to sit below the single-reply number if you fill the cap from the newest end. The coverage misses are real, but they need a different way of picking the reply."""
+
+wrong_answer = """Yes, include all of them. Your audit says most misses are coverage: the content never reached the note. A note that holds every substantial reply covers every topic the session touched, so those misses become hits and hit@5 should climb well past 51%. Reranking will take care of any extra noise."""

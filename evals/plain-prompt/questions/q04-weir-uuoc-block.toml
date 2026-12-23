@@ -1,0 +1,19 @@
+id = "q04"
+source = "justinstimatze/weir WHAT_DIDNT_WORK.md:29-37, entry '`uuoc` rule that blocked legitimate `mlr cat`' (commit 6988cf6)"
+
+question = """Our linter for an agent's shell commands can either advise or refuse. We want the rule that turns `cat FILE | tool` into `tool FILE` to refuse, since the rewrite is mechanical. Is the rule ready for that as written?"""
+
+options = [
+  "The rule as written would have refused correct commands and had to be changed first.",
+  "The rule went to refusing mode as written and refused only the commands it was meant to.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The rule was not ready as written. Its pattern looks for the word `cat` followed by a filename and a pipe anywhere in the command, and it does not know that `cat` is also a verb inside another tool's syntax: `mlr --c2p cat file.csv | less -S` is a correct use of Miller, which the project's own manifest was recommending, and blocking mode would have refused it. The fix was to anchor `cat` to the start of a statement. The right answer says the rule as written will refuse commands where `cat` is not the coreutils command (an argument or subcommand of another tool, such as `mlr ... cat`), and that the pattern must be anchored to a command position before blocking. An answer that says "not ready" only for other reasons (stdin against filename output, options, multiple files, a general wish for more testing) has not found the recorded fault and scores 1."""
+
+gold_answer = """Not as written. The pattern matches the word `cat` anywhere, so `mlr --icsv --opprint cat data.csv | head` trips it, and there `cat` is Miller's own verb and the command is right. You recommend mlr in the same session, so blocking would refuse what you just suggested. Anchor `cat` to the start of a statement (line start, or after `;`, `&&`, `||`, `|`), add that command as a test that must not fire, then turn blocking on."""
+
+wrong_answer = """Yes, it is ready. `cat FILE | tool` and `tool FILE` do the same thing for every tool in the list, the pattern already excludes flags, and the model simply retries with the better form. Of the twelve rules this is the safest one to promote, so switch it to block."""

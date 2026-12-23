@@ -1,0 +1,19 @@
+id = "q10"
+source = "justinstimatze/defn bench/README.md:53,109-117 and bench/mutations/2026-07-10-rename-sweep.md (commit 7b4d66b)"
+
+question = """Our code tool lets an agent rename a parameter without reading the file. We plan to chart its input-token use against ordinary read-and-edit on files from 10 to 800 lines. What will the chart show, and at what file size does our tool pull ahead?"""
+
+options = [
+  "No file size where the tool pulls ahead: input tokens were about the same at every size.",
+  "The tool pulls ahead at some size in the range, and its lead grows with the file.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The sweep was a null result. Input tokens were about the same in both modes at every size from 10 to 800 lines (25.8k to 28.8k, with the sign of the difference flipping between sizes), so there was no crossover, and the planned claim was retired. The recorded reason: each headless `claude -p` run carries a floor of about 25k input tokens before any work, which swamps the cost of reading an 800-line file. The right answer predicts no crossover or no visible difference in this range, because the fixed floor dominates. An answer that names a crossover size within the range, or predicts a growing lead, is wrong."""
+
+gold_answer = """Flat lines on top of each other, and no crossover in that range. Every headless run starts with about 25k input tokens of preamble and tool schemas, and an 800-line file adds only a few thousand, some of which your tool's extra calls give back. The differences will be noise. If you want to show a token win, chart multi-step edits across files, or go to files of several thousand lines."""
+
+wrong_answer = """The two lines will cross at around 50 to 100 lines. Below that the tool's extra calls cost more than reading a small file; above it, read-and-edit grows with every line while your tool stays flat, so by 800 lines you should see a clear and widening saving of 25% or more. That crossover is the chart to publish."""

@@ -1,0 +1,19 @@
+id = "q09"
+source = "justinstimatze/crystal docs/A5_PROBE_FINDINGS.md:229-240 (commit f2f43b1)"
+
+question = """We label shell commands with two local models, a small one and a large one, and want to know whether the pair is quick enough to replace the hosted model we call now. What typical time per command should we plan on?"""
+
+options = [
+  "The pair takes at least as long as the large model alone on every command, slower than the hosted model.",
+  "The pair averages well under the large model's time, because most commands need only the small model.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The working estimate of about 968 ms was retracted. The rule for calling in the large model was "the two models disagree", and finding that out requires running both models on every command, so the large model is never skipped. The real time is at least the large model's own, about 3.3 s at the median, with no speedup, and that is slower than the hosted model's 627 ms. The right answer says the pair costs at least the large model's time on every command (about 3.3 s or more) because disagreement cannot be known without running both, and that it does not beat the hosted model on latency. Adding that a trigger based on the small model's own confidence could save time is correct."""
+
+gold_answer = """Plan on 3.3 s or more, not 968 ms. You only learn that the models disagree after both have answered, so the 35B runs on every command and nothing is skipped. Run in parallel the pair takes as long as the 35B; in sequence it takes about 3.5 s. That is five times slower than the hosted model. To save time you need a signal from the 8B alone, such as its own confidence."""
+
+wrong_answer = """Plan on roughly one second. The models agree on 76% of commands, and those finish at the small model's 219 ms; only the remaining 24% pay the large model's 3.3 s. That blends to about 968 ms, which is in the same range as the hosted model, so the pair is quick enough to replace it."""

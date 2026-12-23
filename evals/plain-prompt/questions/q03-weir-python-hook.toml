@@ -1,0 +1,19 @@
+id = "q03"
+source = "justinstimatze/weir WHAT_DIDNT_WORK.md:5-11, entry 'bash + Python prototype' (commit 6988cf6)"
+
+question = """The hook that checks each shell command our coding agent runs is a small Python script, and it works. Should we leave it in Python or rewrite it in Go before the first release?"""
+
+options = [
+  "They rewrote it in Go and judged that leaving it in Python would have been the mistake.",
+  "They left it in Python and judged that a rewrite would have been wasted effort.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The hook was rewritten in Go and the instinct to leave working code alone was recorded as wrong. The Python hook had a cold start of about 41 ms against about 2.7 ms for the Go binary under hyperfine. That is paid on every shell command, which adds up to seconds per session, and shipping a `python3 path/to/suggest.py` hook was brittle. The migration took about 3 hours, once. The right answer says to rewrite it in Go (or another compiled single binary) now, because interpreter startup is paid on every command, or because one binary is simpler to distribute."""
+
+gold_answer = """Rewrite it in Go now. The hook starts a new process in front of every shell command, so the interpreter's startup is most of what it costs and no change to the script removes it. A Go binary starts in a few milliseconds, and it also gives you one file to install instead of a script path and a python3 dependency. The script is small, so this is an afternoon, and it only gets harder after people have installed it."""
+
+wrong_answer = """Leave it in Python. It works, a few tens of milliseconds in front of a shell command is invisible next to the model's own latency, and a rewrite risks new bugs in the rules for no user-visible gain. Ship the release and revisit the language only if someone reports that it is slow."""

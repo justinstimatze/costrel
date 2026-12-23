@@ -1,0 +1,19 @@
+id = "q08"
+source = "justinstimatze/winze ROADMAP.md:898-935 and cmd/longmemeval/lens.go, the v12 entry (commit 70b3a72)"
+
+question = """Our memory system extracts facts from past chats and answers questions from them. It misses facts mentioned in passing, so we added an extraction rule that tells it to read every turn for them. How will the full benchmark score move, and do we keep the rule?"""
+
+options = [
+  "The full benchmark showed no gain and the rule was reverted.",
+  "The full benchmark showed a gain and the rule was kept.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """The full 500-question run showed no gain and the rule was reverted. Multi-session went from 114/133 to 113/133, preference from 28/30 to 26/30, and the total stayed at 450. The seven targeted fixes were real, but eight new losses cancelled them. The recorded reason: the rule raised the number of facts extracted per session, and all facts compete for the same fixed window of 120 retrieved facts, so new correct facts crowded out or confused the ones needed; the same mechanism had broken the temporal category earlier. The right answer predicts no net gain (flat or down) on the full run, or says not to keep the rule on the strength of the targeted re-run because extra facts will displace others. An answer that only says "run the full benchmark first", with no prediction, scores 1."""
+
+gold_answer = """I'd expect no net gain, and I would not keep it. The rule adds facts to every session, and your answerer still sees only 120 of them. You have already watched that happen once: broader extraction gave you more facts per question and cost you temporal. The targeted questions improve because they were chosen for this fault; the other 480 pay for it. Expect multi-session flat and something else down by a question or two."""
+
+wrong_answer = """Keep it. Seven of nineteen named failures flipped, including all three you traced to the source text, so the mechanism is confirmed. Multi-session should rise from 114 to around 120 of 133 and close the gap to the raw control, and since the rule only adds facts that were missing, the other categories should hold or improve slightly."""

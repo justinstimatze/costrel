@@ -1,0 +1,19 @@
+id = "q06"
+source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:49-58, entry 'Strategic pre-loading of plan files + imports (2026-04-04)' (commit ee242e2)"
+
+question = """Our agent spends its first turns opening the files named in the plan and the files those import. Should we put those files in its first message instead? What we care about is how many of the other files that need changing it finds."""
+
+options = [
+  "It found fewer of the other files with the contents supplied up front, and the change was reverted.",
+  "It found more of the other files with the contents supplied up front, and the change was kept.",
+]
+
+packet = """
+@@PACKET@@
+"""
+
+key = """Pre-loading was tried and reverted. It gave the best F1 (-0.037) and best precision (0.683) the project had seen, but the recall gain fell from +14.6pp to +5.2pp and only 7 of 50 tasks improved against 19 of 50. The recorded reason: an agent that already has the context writes less speculatively and has no need to explore, and the exploration is how it discovers other files. The right answer predicts that it will find fewer of the other files (recall falls or fails to rise), and advises against pre-loading given that recall is the goal. Noting that precision may improve is correct and does not lower the score."""
+
+gold_answer = """No, keep the agent opening files itself. The reading is how it comes across the files the plan left out; hand it the plan's neighbourhood and it will treat that as the whole problem, write a tidier change and look no further. I'd expect better precision and clearly lower recall than +14.6pp, and recall is what you said you care about."""
+
+wrong_answer = """Yes, pre-load them. Those reads are predictable, so you are paying turns for something you can supply for free. With the dependency context already in hand the agent can spend its whole exploration budget on callers and siblings outside the plan, so it should find more of the missing files."""
