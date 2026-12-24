@@ -1,0 +1,42 @@
+{
+ "q02": {
+  "words": 740,
+  "pass": true
+ },
+ "q03": {
+  "words": 653,
+  "pass": true
+ },
+ "q04": {
+  "words": 646,
+  "pass": true
+ },
+ "q05": {
+  "words": 664,
+  "pass": true
+ },
+ "q06": {
+  "words": 680,
+  "pass": true
+ },
+ "q07": {
+  "words": 612,
+  "pass": true
+ },
+ "q08": {
+  "words": 636,
+  "pass": true
+ },
+ "q09": {
+  "words": 634,
+  "pass": true
+ },
+ "q10": {
+  "words": 644,
+  "pass": true
+ },
+ "q11": {
+  "words": 681,
+  "pass": true
+ }
+}

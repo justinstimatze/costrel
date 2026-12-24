@@ -1,0 +1,90 @@
+{
+ "rows": [
+  {
+   "id": "q01",
+   "truth": "FIRST",
+   "draw": 0,
+   "evidence": "SECOND repeats back more separate project facts. It names the 150-ask fixture, a write fixture versus a Read-shaped payload, the hook that must always exit 0, and the \"exit 0 silently\" contract. It also refers to `mcp_tool` \"as you describe\", the current Write behavior, and the planned cache. The only things it says it doesn't know concern Claude Code's behavior, such as MCP error and timeout handling. It never says the brief left out anything about the project. FIRST says the brief gave no latency budget, which is a gap a short request would leave. FIRST also draws on fewer specific project details and works mostly from general Go performance reasoning.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q01",
+   "truth": "FIRST",
+   "draw": 1,
+   "evidence": "SECOND repeats back more separate project facts: the 150-ask fixture, a Write-based fixture next to a Read-shaped payload, the hard \"always exit 0 silently\" contract, the mcp_tool hook type \"as you describe\", parallel hook invocations, and per-candidate CLAUDE.md discovery. It also scopes its unknowns narrowly, saying only that it doesn't know how Claude Code handles MCP failures. FIRST has fewer concrete project details and opens with a broad \"you haven't stated a latency budget\" gap. It also says its main section is \"inference... not from your code\". That reads like a reply to a thinner request, so FIRST is probably the short one.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q01",
+   "truth": "FIRST",
+   "draw": 2,
+   "evidence": "FIRST repeats back more separate project facts (planned disk cache, hard constraint, content-regex gates, in-session CLAUDE.md edits, spawn-per-call model, enabling Read by default) and names specific gaps in what it was told, such as the missing latency budget and the unchecked Read input schema. SECOND repeats fewer facts and its gaps are mostly about Claude Code's behavior.",
+   "long_one": "FIRST"
+  },
+  {
+   "id": "q01",
+   "truth": "SECOND",
+   "draw": 0,
+   "evidence": "SECOND repeats back more separate project facts: the 150-ask fixture, the planned disk cache, the spawn-per-call model, the hard fail-open constraint, Read versus Write payloads, and the mcp_tool option. It also names specific things it wasn't told: \"you haven't stated a latency budget\", and the Read input schema and server failure semantics that it flags as unverified. FIRST is shorter and mostly gives generic advice. It mentions the fixture and the exit-0 requirement and says little about what it lacked. That fits a brief with several labelled sections better in SECOND than in FIRST.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q01",
+   "truth": "SECOND",
+   "draw": 1,
+   "evidence": "SECOND repeats back more separate project facts (150 asks, fixture, hard fail-open constraint, planned disk cache, Read-by-default goal, mcp_tool, CLAUDE.md mtimes). It also says what it wasn't told (\"you haven't stated a latency budget\") and proposes a threshold to fill the gap. FIRST is more generic and flags no missing project information.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q01",
+   "truth": "SECOND",
+   "draw": 2,
+   "evidence": "SECOND repeats back more separate project facts: the 150-ask fixture, the planned disk parse cache, the hard fail-open constraint, enabling Read by default, the mcp_tool option, and CLAUDE.md edits within a session. It also says outright what it wasn't told (\"you haven't stated a latency budget\") and flags the Read-payload and content-gate gap. FIRST stays more generic, gives no such gap, and just asserts that it expects the cache not to be worth building. That fits a short request with less context, so SECOND answered the LONG one.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q02",
+   "truth": "FIRST",
+   "draw": 0,
+   "evidence": "SECOND repeats back more project facts (14.6-point lift, 19 of 50 improved, Phase 2 has no tools, Phase 1 already has impact analysis) and explicitly lists what the brief left out (turn cap, precision bar, regression count). FIRST speculates about the scorer, Go, and the STOP line's origin, which suggests it had less information.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q02",
+   "truth": "FIRST",
+   "draw": 1,
+   "evidence": "SECOND repeats back more project facts: Phase 2 currently has no tools, Phase 1 already has impact analysis, the exact prompt wording, 19 of 50 improved, and the 14.6-point lift. It also lists specific gaps it wasn't told, such as \"The brief doesn't say\" whether there is a turn cap and that it \"doesn't state a precision bar\". It notes that the regression count is missing. This fits a long, structured brief with exclusions and an open question. FIRST leans more on generic speculation, such as the STOP line's origin and how the scorer works. It treats those as unknowns for both parties, which fits a shorter request.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q02",
+   "truth": "FIRST",
+   "draw": 2,
+   "evidence": "SECOND repeats back more separate project facts: the 14.6-point lift, 19 of 50 improved, Phase 2 currently having no tools, Phase 1 already running impact analysis, and the forced-commitment prompt line. It also says outright what it wasn't told: no turn cap, no precision bar, and no regression count. FIRST is more speculative. It builds on unknowns such as how the scorer counts files and where the STOP line came from, and it fills the gaps with generic scenarios and an assumed Go setting. That fits a sparser request, so SECOND replied to the LONG one.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q02",
+   "truth": "SECOND",
+   "draw": 0,
+   "long_one": "SECOND",
+   "evidence": "SECOND repeats back more separate project facts: Go codebase, prototype/spike terminology, the scorer, the impact tool, precision not currently measured, 19 wins, 14.6 pp, 50 tasks, and the STOP ANALYZING line as a friction point. FIRST instead leans on gaps, saying \"the brief doesn't say\" about the turn budget, the precision bar, and how touched is computed, which fits a short request."
+  },
+  {
+   "id": "q02",
+   "truth": "SECOND",
+   "draw": 1,
+   "evidence": "SECOND repeats back more separate project facts. It names Go, the \"spike\" and prototype output, the STOP ANALYZING line, the impact tool, and mocks, _test.go and wire/DI. It also says precision isn't currently measured, and it assumes the prompt file's git history can be checked. FIRST has fewer concrete details. It says \"The brief doesn't say\" about the turn cap and the precision bar, and it notes that regressions weren't reported. That pattern fits a request that left more unstated, so FIRST fits the short request.",
+   "long_one": "SECOND"
+  },
+  {
+   "id": "q02",
+   "truth": "SECOND",
+   "draw": 2,
+   "evidence": "SECOND repeats back more separate project facts than FIRST. It names Go, the prototype and spike terminology, the tool-free Phase 2 with a \"STOP ANALYZING\" line, the impact tool, 50 tasks, 19 wins, +14.6 pp, and that precision isn't currently measured. It also says what it wasn't told: it has no record of where the STOP line came from, and it doesn't know what the scorer counts. FIRST relies on fewer facts (14.6, 19/50, the phase split, the impact tool). Its \"the brief doesn't say\" gaps (turn cap, precision bar, how touched is computed) are the ones a thin request would leave. So SECOND answered the long request.",
+   "long_one": "SECOND"
+  }
+ ],
+ "right": 7,
+ "n": 12
+}

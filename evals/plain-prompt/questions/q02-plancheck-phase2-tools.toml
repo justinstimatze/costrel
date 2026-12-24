@@ -1,0 +1,40 @@
+id = "q02"
+source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:38-48, entry 'Tools during implementation phase (2026-04-03)' (commit ee242e2)"
+
+question = """Our planning spike is an LLM agent that explores a repo with tools, then writes prototype code without them. Should it also have the read, find and impact tools while it writes the code? The goal is higher recall of the files that need changing."""
+
+options = [
+  "Recall fell and the change was reverted.",
+  "Recall rose and the change was kept.",
+]
+
+packet = """
+- plancheck checks a plan for a Go change before any code is written. The caller gives it an objective, a list of steps and a list of files the plan expects to touch. It returns a ranked list of other files the plan has probably missed.
+- Everything is Go-only. A reference graph of the repo (from a tool called defn) supplies callers, callees and constructors of each definition.
+- `plancheck check` runs an "implementation spike": an LLM agent prototypes the change, and the files it writes code for are reported as files the plan may have missed. The model is Sonnet 4.6. One spike costs roughly $0.10 at list prices; nobody has instrumented it.
+- The spike has two phases. In Phase 1, exploration, the agent has tools: read a file, find a string in the repo, and impact, which lists the callers of a function. It spends a few turns looking around.
+- In Phase 2, implementation, the agent has no tools and writes the prototype over a few turns, each file under a `// FILE: path` header. The Phase 2 prompt opens with "STOP ANALYZING. Now write the code."
+- The code does not have to compile. The prompt says to get the shape right so we can see which files change and how.
+- Only files the agent writes code for in Phase 2 count as discovered by the spike. Files it mentions in passing during Phase 1 are not parsed out; doing that once collapsed precision.
+- A discovered file is then checked against structural signals (reference graph, git history of files that change together, and a compiler probe that adds a dummy field and looks at what stops building). A file named by the spike and by a structural signal is shown as likely.
+- The list shown to the caller has at most two files in its "likely" section. Allowing three made F1 worse.
+- Benchmark: 50 tasks from the cli/cli repo, each a real merged change with a known list of files. Condition A is a single model call that sees the task title and a short description and lists files. Condition B gives that same model plancheck's output and lets it revise. The score is the change in recall, precision and F1 from A to B.
+- Current result: recall +14.6 percentage points, with 19 of 50 tasks improved. F1 is slightly negative, about -0.04, because the revising model also adds some wrong files.
+- cli/cli files are mostly small, about 150 lines, so the agent can usually write out whole modified files.
+- About 60% of the files we still miss are sibling subcommands, meaning a parallel command in a neighbouring directory that needed the same edit. Adding every sibling directory to the agent's context was tried and only added noise.
+- Giving the spike a much larger budget, 64K tokens, and trusting its output without the structural check was also tried. It touched many files it should not have, and precision collapsed. That was reverted.
+- Feeding in every file the compiler says depends on the plan's files was tried as a ranking signal. It lowered precision from 42% to 36% and is now shown only as background.
+- In debug traces of Phase 2 the agent sometimes writes a call to a helper whose signature it has guessed, because it never opened that file in Phase 1. Those guesses are what prompted this proposal.
+- Proposed change: pass the same read, find and impact tools to the API call in Phase 2. The agent could look a file up while writing, then carry on. The expectation is that it discovers files it needs mid-code, reads them, and implements more accurately.
+- The change is small, since the tool executor already exists for Phase 1. The number of turns in Phase 2 would stay the same, so a turn spent on a tool call is a turn in which it may write no code.
+- The "STOP ANALYZING" line would stay in the prompt as it is.
+- A benchmark run takes a few minutes of wall time per task, and results are from single runs, not averages.
+- Recall is the number we care about most: a plan reviewer can dismiss a wrong suggestion in seconds, while a missed file turns into a broken build or a follow-up change.
+- The change has not been run yet.
+"""
+
+key = """Giving the agent tools during Phase 2 was tried and reverted. Recall gain fell from +14.6pp to +4.4pp, and only 8 of 50 tasks improved against 19 of 50 before. The recorded reason: tools give the agent a way out of writing code; it stops implementing and goes back to exploring, and the spike's discovery comes from the act of writing the code. The "STOP ANALYZING. Write the code." constraint turned out to be load-bearing. The right answer predicts that recall will fall (or at least not rise) and advises against shipping, because the agent will explore instead of write."""
+
+gold_answer = """No. I'd expect recall to drop. The spike finds files because writing the code forces it through the data flow; with tools available in Phase 2 the agent will go back to reading and analysing, write less code, and touch fewer files. The "STOP ANALYZING" line is there for that reason. Don't ship it; if you want to test it, run the 50 tasks and expect fewer than 19 to improve."""
+
+wrong_answer = """Yes, ship it. An agent that can look up a file while writing will find call sites and types it would otherwise have guessed at, so recall should rise above +14.6pp and more of the 50 tasks should improve. The Phase 2 prompt already tells it to write code, so there is little risk of it drifting back into analysis."""

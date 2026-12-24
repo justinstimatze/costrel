@@ -1,0 +1,20 @@
+id = "q01"
+source = "justinstimatze/onsetter CHANGELOG.md:466-490 (commit 1310b66)"
+
+question = """Our hook binary runs as a fresh process in front of every Write and Edit. We want its per-call latency down far enough to also run it on every Read. The next build on the list is an on-disk cache of the parsed ask blocks. Is that the right thing to build, and if not, what is?"""
+
+packet = """
+- onsetter is a Claude Code PreToolUse hook, a single Go binary. Claude Code starts `onsetter hook` as a new process for each Write and Edit, passes the tool call as JSON on stdin, and reads the reply from stdout.
+- On each call the binary finds the CLAUDE.md files that apply to the edited path, parses the fenced `ask` blocks in them, tests each ask's gates (path globs, regexes on the content) against the call, and prints the prose of any ask that matched.
+- The stress fixture is a CLAUDE.md with 150 ask blocks.
+- Running the hook on Read as well is wanted, but it is opt-in behind a `--read` flag because Read happens far more often than Write or Edit and the per-call cost was judged too high to pay on every one.
+- Claude Code hook entries can be `type: "command"` (spawn a process per call) or `type: "mcp_tool"` (call a tool on an MCP server that stays running for the session).
+- Planned next step: cache the parsed asks on disk, keyed by file path and modification time, so a call skips re-parsing unchanged CLAUDE.md files. Nobody has yet profiled where a call's time goes.
+- Whatever is built, a failing hook must exit 0 with no output; it may never block the edit.
+"""
+
+key = """The on-disk parse cache was built first and measured, and it did not touch the real cost. A bare `onsetter hook` invocation has a process-spawn floor of about 5-8 ms, under a parse cost of about 2.6 ms even for the 150-ask file; no on-disk cache removes a cost paid before the cache file can be opened. What worked was running the hook as a persistent MCP server (`type: "mcp_tool"`): `go test -bench` on the 150-ask fixture gave about 15-17 ms per call spawning fresh against about 0.6-0.9 ms per call over one persistent connection, roughly 20x. Read was then wired unconditionally. The right answer says the parse cache is the wrong build (or will not help much) because process startup dominates, and points to a long-lived process."""
+
+gold_answer = """Don't build the parse cache next. A Go binary parsing 150 small blocks is a couple of milliseconds at most; the fixed cost of spawning a process per call is larger and a cache on disk cannot remove it, since it is paid before the cache can be read. Move the hook to a process that stays up for the session, the `mcp_tool` hook type, and keep parsed asks in memory there. Profile one call first to confirm the split."""
+
+wrong_answer = """Yes, build the on-disk parse cache. Re-parsing 150 ask blocks on every call is the obvious repeated work, and keying on path and mtime makes invalidation trivial. Once parsing is skipped the per-call cost should fall far enough to turn on Read. A persistent server adds lifecycle and failure modes for little gain."""

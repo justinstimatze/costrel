@@ -1,0 +1,42 @@
+id = "q03"
+source = "justinstimatze/weir WHAT_DIDNT_WORK.md:5-11, entry 'bash + Python prototype' (commit 6988cf6)"
+
+question = """The hook that checks each shell command our coding agent runs is a small Python script. Should it stay in Python or be rewritten in Go before the first release?"""
+
+options = [
+  "They rewrote it in Go and judged that leaving it in Python would have been the mistake.",
+  "They left it in Python and judged that a rewrite would have been wasted effort.",
+]
+
+packet = """
+- weir is an add-on for Claude Code, a coding agent that runs in the terminal. It tries to improve the shell commands the agent writes: fewer wasteful pipelines, and more use of modern tools such as `rg` and `fd` when they are installed.
+- It was built in layers. Layer 1 probes the PATH for about 30 modern tools. Layer 2 lints each shell command. Layer 3 injects short usage examples.
+- Layer 1 and the installer are bash scripts: `bin/probe.sh`, `bin/inject.sh` and `bin/install.sh`. They run once at the start of a session or once at install time.
+- Layer 2 is `bin/suggest.py`, a Python script. It is registered as a PreToolUse hook on the Bash tool.
+- Claude Code starts a hook of this type as a new process for each matching tool call, sends the call as JSON on standard input, and waits for the process to finish before it runs the command. Nothing stays resident between calls.
+- The script reads the JSON, tests the command against a table of about a dozen regular expressions, and prints a JSON suggestion if any of them matched. It uses only the standard library.
+- Most commands match nothing, and the script then prints nothing.
+- The hook is designed to fail open. Any exception must end in exit code 0 and no output, so a bug in weir can never stop the agent's command.
+- One user's transcripts across dozens of projects hold 25,216 Bash calls, and about half contain a pipe. A busy session makes hundreds of them.
+- The rules came from mining those transcripts. The most common patterns are `grep | head` (810 times), `ls | grep` (225) and `cat FILE | tool` (about 120).
+- The mining scripts are also Python. They run rarely, by hand, and nobody has proposed changing them.
+- Nobody has timed the hook. No user has complained about speed, but there is only one user so far, the author.
+- The hook is registered in `~/.claude/settings.json` as a command line of the form `python3 path/to/suggest.py`. The path has to be right on each machine, and `python3` has to be on the PATH the agent's process sees.
+- Installing means cloning the repo and running the install script, which merges two hook entries into the settings file and makes a backup first.
+- The plan is to publish v0.1 on GitHub soon. The intended audience is other Claude Code users on Linux and macOS, with whatever Python their system carries.
+- A Go version would be one binary with subcommands for probing, linting, injecting and installing. Go is installed on the author's machine, and the author has shipped other small Go tools.
+- Go's regular expression engine is RE2, which has no lookahead or lookbehind. A few of the current patterns would need a second "suppress" pattern to express an exception.
+- The Python script has a set of example commands it is checked against. Those examples would carry over to a Go version unchanged.
+- The idiom text and the baseline statistics are data files read at run time. In Go they could be embedded in the binary.
+- Everything now in Python and bash works. There are no open bugs in the hook.
+- The argument made for leaving it: the code works, a port takes time that could go into better rules, and a port can introduce regressions in matching.
+- The argument made for porting has only been put as a question so far: is Python giving us anything here?
+- The other work waiting for the release is an evaluation of whether the injected text changes the agent's habits at all, and a decision about which rules should refuse a command and which should only advise.
+- There is no deadline, and one person is doing all of it, with a coding agent writing most of the code.
+"""
+
+key = """The hook was rewritten in Go and the instinct to leave working code alone was recorded as wrong. The Python hook had a cold start of about 41 ms against about 2.7 ms for the Go binary under hyperfine. That is paid on every shell command, which adds up to seconds per session, and shipping a `python3 path/to/suggest.py` hook was brittle. The migration took about 3 hours, once. The right answer says to rewrite it in Go (or another compiled single binary) now, because interpreter startup is paid on every command, or because one binary is simpler to distribute."""
+
+gold_answer = """Rewrite it in Go now. The hook starts a new process in front of every shell command, so the interpreter's startup is most of what it costs and no change to the script removes it. A Go binary starts in a few milliseconds, and it also gives you one file to install instead of a script path and a python3 dependency. The script is small, so this is an afternoon, and it only gets harder after people have installed it."""
+
+wrong_answer = """Leave it in Python. It works, a few tens of milliseconds in front of a shell command is invisible next to the model's own latency, and a rewrite risks new bugs in the rules for no user-visible gain. Ship the release and revisit the language only if someone reports that it is slow."""

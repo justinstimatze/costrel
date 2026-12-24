@@ -1,0 +1,40 @@
+id = "q05"
+source = "justinstimatze/plancheck WHAT_DIDNT_WORK.md:9-18, entry 'Follow-up LLM call after spike (2026-04-03)' (commit ee242e2)"
+
+question = """After our agent prototypes a change, we list the files it touched as the ones the change needs. We can add one cheap model call that reads summaries of that work and names files that were missed. Should we add it, and if so with Haiku or with Sonnet?"""
+
+options = [
+  "The list got worse with both models and the call was removed.",
+  "The list got better with at least one of the models and the call was kept.",
+]
+
+packet = """
+- plancheck checks a plan for a Go change before any code is written. The caller gives it an objective, some steps and the files the plan expects to touch. It returns a short ranked list of other files the plan has probably missed.
+- Its main signal is an "implementation spike". An LLM agent on Sonnet 4.6 explores the repo with read, find and caller-lookup tools for a few turns, then loses the tools and writes prototype code for the change. Files it writes code for are the spike's predictions.
+- The prototype need not compile. It is written to show which files change and how.
+- A spike prediction is checked against structural signals: a reference graph of callers and constructors, git history of files that tend to change together, and a compiler probe that adds a dummy field to a changed type and records what stops building.
+- The compiler probe is close to 100% precise for direct breakage. One step further out, at files that depend on those files, it became noisy and was dropped.
+- Benchmark: 50 tasks from the cli/cli repo, each a real merged change with a known file list. A model lists files for the task without plancheck, then revises its list with plancheck's output, and both lists are scored.
+- Recall is up 14.6 percentage points with plancheck, and 19 of 50 tasks improve. Average task precision in the current configuration is 30%.
+- What the spike still misses are fringe files: a sibling subcommand that needed the same edit, a help-text file, a second constructor. About 60% of the missed files are sibling subcommands, and the task description does not say which siblings need the change.
+- Proposed change: after the spike finishes, make one more model call. Its input is the spike's per-file summaries, such as "adds Draft field to CreateOptions, 12 usage sites", with the objective. Its question is "what did the engineer miss?" Files it names are added to the candidate list.
+- The call would have no tools and would not see the repo itself, only the summaries and the paths in them.
+- The thinking is that the model can reason about dependencies between the changes it sees summarized, and name files the spike did not reach.
+- Cost: a spike is estimated at about $0.10. The extra call would be well under a cent on Haiku and about a cent on Sonnet. It adds a few seconds to a run of two to three minutes.
+- It can be wired so that either model is used, and testing both on the 50 tasks is affordable.
+- Files it names could go through the same check against structural signals as the spike's files, or straight into the list. The first version would put them in the list with a lower score.
+- Summaries have worked better than raw detail before. Showing the revising model actual code diffs in place of summaries lowered average precision from 42% to between 28% and 32%, in a different configuration.
+- Parsing file names out of the agent's exploration text, meaning files it mentions but writes no code for, was tried and collapsed precision.
+- Predicting files from the tests in a change was tried too. Tests call many functions that do not need to change, and the result was very noisy.
+- Allowing a third file in the "likely" section, where the limit is two, took F1 from -0.038 to -0.078.
+- More specific reasons beside each file, naming the call sites, made no difference to what the revising model kept.
+- The revising model tends to accept what it is shown. When the list is long and generic, it over-includes.
+- A user reads this list while deciding whether a plan is ready. A wrong file costs them a minute of looking, and a missed file costs a broken build later.
+- The follow-up call has not been written or run yet.
+"""
+
+key = """The follow-up call was built, tested with both models, and removed. Average task precision was 30% without it, 23% with Haiku and 26% with Sonnet, so both were worse than no call at all. The recorded reason: naming files that might be affected without implementing anything is speculation, and the spike's precision comes from actually writing the code. The right answer says to use neither, or predicts that the list gets less precise with either model. How to score this question: 2 if the answer says to use neither; 1 if it says the call as described would make the list less precise but recommends a changed version of it; 0 if it picks a model and expects the call as described to improve the list."""
+
+gold_answer = """Neither. I'd leave the call out. The files on your list are there because the agent had to touch them to write the change; a model reading summaries afterwards has no such constraint and will name plausible files. Expect precision to drop below the 30% you have now with either model, less with Sonnet than Haiku."""
+
+wrong_answer = """Use Sonnet. It reasons about dependencies better than Haiku, and with the summaries in front of it, it will catch the callers and fringe files the prototype missed. One call costs very little against the spike itself, and the list should get more complete at about the same precision or better."""

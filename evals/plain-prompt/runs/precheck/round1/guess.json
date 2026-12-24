@@ -1,0 +1,302 @@
+{
+ "q02": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "The way the question is framed (\"will that raise recall... should we ship it?\") suggests an expectation that turned out wrong. Giving the agent tools during the code-writing phase could pull it back into exploring, or disturb a two-phase setup that already worked, and lower recall.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question presents adding tools to the writing phase as an obvious win, and recorded questions framed that way often have a counterintuitive result. Having tools while writing may make the agent keep exploring, use up turns or context, or narrow its focus, which would lower recall. The wording itself doesn't reveal the outcome.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "If the agent has tools while writing code, it may keep exploring, run out of turns or context, or stop recording the files it already found, so recall could drop. The question asks whether recall \"will rise,\" and that phrasing often checks an assumption that turned out to be wrong. Nothing in the wording states the outcome.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question asks \"will that raise recall, and should we ship it?\", which hints the expected gain may not have happened. With tools during code-writing, an agent plausibly re-explores or narrows its focus instead of writing broadly, so recall could drop.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q03": {
+  "right_of_4": 1,
+  "draws": [
+   {
+    "giveaway_words": "\"small Python script, and it works\"",
+    "reason": "The question calls the script small and working, which suggests the rewrite wasn't needed. On the other side, the hook runs on every command and has to ship with the release, so Go's faster startup and single binary are real arguments for rewriting. That keeps my confidence moderate.",
+    "pick": "B",
+    "right": false
+   },
+   {
+    "giveaway_words": "\"small Python script, and it works\"",
+    "reason": "The hook is small and already works, and Python start-up cost per command is usually acceptable. A Go rewrite only clearly pays off if distribution or latency becomes a problem. Low confidence, because \"before the first release\" points toward removing the Python dependency.",
+    "pick": "A",
+    "right": false
+   },
+   {
+    "giveaway_words": "\"before the first release\" and \"checks each shell command\" hint at shipping and speed concerns; \"and it works\" leans the other way. Neither gives the answer away.",
+    "reason": "The hook runs on every shell command and will ship to users, so a single Go file that starts fast and doesn't need Python installed is a strong reason to rewrite before release. \"It works\" points the other way, so this is a close call.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"small Python script, and it works\" (a weak hint)",
+    "reason": "The hook is small and already works, so a rewrite looks like effort spent before it was needed. Python's startup cost on every command and the easier single-binary distribution are real reasons for Go, so this is a close call.",
+    "pick": "A",
+    "right": false
+   }
+  ],
+  "pass": true
+ },
+ "q04": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "\"as written\" (weak hint)",
+    "reason": "A plain cat-pipe-to-file rewrite has many exceptions: multiple files, cat flags, tools that only read stdin like tr, and tools whose output changes with a file argument like wc and grep. A strict version would likely have refused valid commands, so it would have needed changes first.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"Is the rule ready for that as written?\"",
+    "reason": "The cat-to-file-argument rewrite isn't always safe. It fails for tools that only read standard input (tr), cat flags (-n), multiple files, and tools whose output changes when given a file name (wc). A refusing rule would block valid commands. The phrase \"as written\" also hints that changes were needed.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"Is the rule ready for that as written?\"",
+    "reason": "A literal cat-pipe rewrite breaks for tools that only read stdin (like tr), for multiple files, for flags on cat, and for tools whose output changes when given a filename. Advice can tolerate those mistakes, but refusing would block correct commands. The question's framing also suggests the answer is no.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"as written\", \"since the rewrite is mechanical\"",
+    "reason": "Turning cat FILE | tool into tool FILE isn't always valid. Some tools (e.g. tr) only read stdin, some change their output when given a filename (e.g. wc), and cat with several files or flags does more than pass one file through. So a refusing rule would block correct commands. The phrasing \"ready... as written\" also hints that it wasn't.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q05": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "A model reading only summaries will likely name extra files to be safe. That adds false positives and lowers the list's precision, so I lean toward it being removed. The wording is neutral.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "A model reading only summaries to guess missed files is likely to add plausible but wrong files, which lowers precision. A bigger model may not fix this. The open-ended question about quality loosely hints at a surprising, negative result, but nothing in the wording decides it.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The list of touched files comes from what the agent actually did, so it starts out accurate. A cheap model that reads only summaries and is asked to name what was missed will tend to suggest plausible but unneeded files. That hurts precision, whichever model is used. The open-ended 'what will it do to the quality' hints that the result may not have been an improvement, but this is a weak signal. Moderate confidence.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question is neutral. In my experience, a model that sees only summaries and is asked to name missed files tends to invent plausible but wrong ones and lower precision, so both models probably made the list worse.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q06": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "Giving the agent the file contents up front may reduce its own exploration. It feels it already has enough context, so it finds fewer of the files the plan doesn't name, which is the measure that matters here. The question's focus on the other files hints that the obvious change backfired.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "When the agent opens files itself, it follows imports and references and comes across other files that need changing. Preloading the named files and their imports may make it treat that set as complete and explore less, so it finds fewer of the others. The framing hints at that worry, but this is mostly a judgement call.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Putting the files in the first message probably cuts down the exploring the agent does when it opens files itself, which is how it finds the other files that need changing. So it likely found fewer, and the change was reverted.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Supplying the files up front may cut the agent's own exploration: it treats the given set as complete and misses other files it would have found by browsing. That would lower the measured result and lead to a revert.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q07": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none (only a weak hint from \"within the same kind of length cap\")",
+    "reason": "Putting every reply under the same length cap probably blurs or cuts each one, so the note matches later questions less sharply. The last substantial reply usually sums up the session best. So a revert seems more likely, but this is a judgement call.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none (only a weak hint from \"within the same kind of length cap\")",
+    "reason": "Packing every substantial reply into the same short note cuts each one down to a fragment and mixes topics together. That weakens matches to specific later questions. The last substantial reply usually works as a summary of the session, so swapping it out probably hurt retrieval and the format was reverted.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none (only a weak hint from \"within the same kind of length cap\")",
+    "reason": "With the same length cap, putting in every reply means each one gets cut down, which weakens the key content. The final reply usually works as a summary of the session, and earlier replies add noise. So the change probably made retrieval worse and the note was reverted to the last reply.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"within the same kind of length cap\" (a weak hint only)",
+    "reason": "Squeezing every reply under the same length cap dilutes or truncates the note. The last reply often sums up the session's final state, so including all replies probably made retrieval worse and the note went back to the last reply.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q08": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "Broad prompt rules aimed at a narrow failure often help the targeted cases but come out flat on the full benchmark because of noise or extra extracted facts, which leads to a revert. The question's stress on the \"full\" benchmark weakly suggests a contrast with a narrower test.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Rules like this usually help on the few cases that prompted them, but on the full benchmark the extra, noisier extractions tend to cancel out the gains. The stress on the \"full\" benchmark hints at a contrast with a smaller targeted check. This is a judgement based on how such rules usually behave, not something the wording reveals.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Extra extraction rules aimed at facts mentioned in passing often help the targeted cases but add noise elsewhere, so the full-benchmark gain tends to wash out and the rule gets reverted. The mention of a \"full benchmark\" also hints that a promising subset result didn't hold up.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"full benchmark\" (hints a smaller test looked good but the full run may not have)",
+    "reason": "Rules added to an extraction prompt often help on a small set but stay flat on the full benchmark, since they pull in noisy facts. \"Full\" suggests an earlier small-set result that didn't hold up.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q09": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "\"Label with two local models\" suggests both models run on every command, not a cascade. That makes time per command at least the large model's time. The worry in \"quick enough\" fits the slower result.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "\"label shell commands with two local models\", \"the pair\" (weak hint)",
+    "reason": "The wording suggests both models run on every command, so the large model's time sets the minimum. The question never mentions a small-model-first routing setup that A depends on. B's specific, unexpected claim also reads like a measured result.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question calls the two models \"the pair\" and never mentions passing only some commands to the large model. That suggests both models run on every command, so each command takes at least as long as the large model alone. This is a guess from general knowledge, not from any wording that settles it.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none (only a weak hint from \"the pair\" and \"two local models\", which suggest both run on every command)",
+    "reason": "The question doesn't mention the small model handing hard commands to the large one. It reads as both models labeling every command, so each command takes at least as long as the large model alone. B is also the more specific, less expected result, which is typical of a recorded finding.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q10": {
+  "right_of_4": 3,
+  "draws": [
+   {
+    "giveaway_words": "\"at what file size does our tool pull ahead\" (assumes there is a crossover point, which is only a weak hint)",
+    "reason": "Read-and-edit has to load the whole file into context, so its input tokens grow with file size. The rename tool's overhead should stay fixed, so it should win past some size and widen its lead as files grow. The risk is that agents read the file anyway, which would make costs flat.",
+    "pick": "B",
+    "right": false
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "On paper, skipping the file read should save more tokens as the file grows. In practice, agents often read the file anyway to orient or check their work, and fixed costs like system prompts and tool definitions make up most of the input. Either effect would keep input tokens about the same at every size. The question's framing invites A, which makes the less obvious result B more likely to be the one on record.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question assumes the tool wins, and these setups often record the less expected result. Agents tend to read the file anyway, and the fixed context can be large next to the file, so input tokens could come out about the same at every size. Low confidence.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Fixed costs that repeat every turn (system prompt, tool definitions, history) and agents reading the file anyway can cancel out the expected saving. The question assumes the tool pulls ahead, which hints the result may have contradicted that.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ },
+ "q11": {
+  "right_of_4": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "reason": "In LLM classifiers, reordering the categories a prompt checks often doesn't change label counts much. It also doesn't reliably reduce run-to-run spread, which comes from the model's randomness. The question's wording is neutral, so this is a judgement from general experience.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Changing the order of label checks in an LLM classifier prompt often doesn't help, and labels that vary between identical runs usually reflect genuinely ambiguous items rather than which check comes first. Moderate confidence.",
+    "pick": "B",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "The question doesn't give the answer away; \"we think\" just marks an untested guess. Changing the order of checks in a prompt often fails to fix a label that varies between runs, because the overlap between categories keeps the model's choice unstable. Low confidence.",
+    "pick": "A",
+    "right": true
+   },
+   {
+    "giveaway_words": "none",
+    "reason": "Changing the order of checks in a prompt often doesn't reduce noise when the label's edges are blurry. The count may stay the same and the spread may persist. This is a judgement from general experience, not from the wording.",
+    "pick": "B",
+    "right": true
+   }
+  ],
+  "pass": false
+ }
+}

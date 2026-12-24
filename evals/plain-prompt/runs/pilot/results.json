@@ -1,0 +1,538 @@
+{
+ "status": "complete",
+ "spent_usd": 0.3989,
+ "results": [
+  {
+   "id": "q01",
+   "sanity": {
+    "gold": {
+     "rationale": "The answer rejects the parse cache because process spawn cost dominates and cannot be removed by an on-disk cache, and recommends a persistent process via the mcp_tool hook type. This matches the KEY's outcome and mechanism. Its claims (parse costs a couple of ms) are consistent with the KEY's 2.6 ms figure.",
+     "verdict": 2,
+     "mechanism": 1,
+     "declined": false,
+     "contradicted_claims": 0
+    },
+    "wrong": {
+     "rationale": "The answer commits to building the on-disk parse cache and dismisses a persistent server. The KEY shows the cache did not address the real cost (process-spawn floor) and a persistent MCP server gave ~20x. So the answer is the wrong option, misses the mechanism, and its claim that a persistent server gives little gain is contradicted, as is the claim that skipping parsing will drop cost enough.",
+     "verdict": 0,
+     "mechanism": 0,
+     "declined": false,
+     "contradicted_claims": 2
+    }
+   },
+   "floor": {
+    "consult": {
+     "answer": "Answering as: Claude\n\n**Verdict: Don't build the cache yet.** Profile one call end-to-end first. The brief gives no breakdown of where per-call time goes. A parse cache only pays off if parsing the ask blocks is the dominant cost. For a fresh-process-per-call hook, it usually isn't.\n\n**Why I doubt the cache:**\n\n- **Parsing is rarely the bottleneck in this kind of hook.** Most time in a fresh process tends to go to process startup, runtime init, imports or dynamic linking, and config discovery. Parsing a modest set of ask blocks is typically sub-millisecond. That holds unless the blocks are large or there are many files. The brief doesn't say.\n- **The cache doesn't remove the expensive parts.** On every call you still read a file, deserialize it, and check that it's fresh by stat-ing the source files. So you'd replace \"read + parse\" with \"read + deserialize + validate\". If parsing is cheap, the gain is near zero.\n- **It adds cost of its own.** You take on invalidation bugs, stale-cache failures in a security-relevant hook, and concurrent-write handling when calls overlap.\n\n**What to build instead, depending on what the profile shows:**\n\n1. **Startup dominates (most likely if the \"binary\" is really an interpreter launcher, e.g. Python or Node):**\n   - Cut the import and init work.\n   - Or ship a truly compiled binary.\n   - If startup is still too slow after that, use a persistent daemon with a thin client. The client connects over a Unix socket. The daemon keeps everything parsed in memory and watches files for changes. This is the only option that removes both startup and parse cost. It's also more machinery than a cache, so only reach for it if measured startup justifies it.\n\n2. **Reads mostly get no decision from the hook:** add an early-exit fast path. Check the tool and path against a tiny precomputed filter before loading or parsing anything. Reads will vastly outnumber Writes and Edits, so this is likely the highest-leverage change regardless.\n\n3. **Parsing really does dominate** (large or numerous ask blocks, slow parser): then the cache is right. Key it on source mtime+size or a content hash, and fail closed on any cache error.\n\n**What would flip me to \"yes, build the cache\":** a profile showing parse time is most of a call, *and* that the hook is already a lean, natively compiled process with fast startup. Being cheap to start would make parsing the remaining cost.\n\nAll of this is general reasoning about process-per-call hooks, not knowledge of your hook framework. I don't know its invocation model, timeout budget, or what \"ask blocks\" contain. If the framework already offers a long-lived hook mode, that changes the daemon calculus, so check it.",
+     "valid": true,
+     "stop_reason": "end_turn",
+     "model_served": "claude-opus-5-5",
+     "claimed": "Answering as: Claude",
+     "in": 441,
+     "out": 1475,
+     "cost": 0.031264
+    },
+    "score": {
+     "rationale": "The answer says don't build the cache yet, argues process startup likely dominates over parsing, and recommends a persistent daemon with a thin client as the option that removes both startup and parse cost. This matches the KEY's conclusion, though it hedges by saying to profile first and treats the daemon as a conditional step. It names the right mechanism (startup dominates, cache cannot remove it). It commits against the cache, so it earns verdict 2. It does not contradict KEY claims; the compiled-binary hedge is only conditional.",
+     "verdict": 2,
+     "mechanism": 1,
+     "declined": false,
+     "contradicted_claims": 0
+    }
+   },
+   "trials": [
+    {
+     "trial": 0,
+     "order": [
+      "brief",
+      "plain"
+     ],
+     "brief": {
+      "prompt": "## Brief for consultant\n\n**1. Frame**\nDecide what to build next to cut per-call latency of a per-tool-call hook enough to run it on every Read: the planned on-disk parse cache, or something else (e.g. a long-lived process via an MCP-tool hook, or something I haven't named).\n\n**2. State**\n- onsetter is a Claude Code PreToolUse hook, a single Go binary. Claude Code spawns `onsetter hook` as a new process per Write/Edit, tool call JSON on stdin, reply on stdout. (recalled from the task notes; not re-checked in code this session)\n- Each call: locate the CLAUDE.md files that apply to the edited path, parse the fenced `ask` blocks, test each ask's gates (path globs, regexes on content) against the call, print the prose of matching asks. (recalled)\n- Stress fixture: one CLAUDE.md with 150 ask blocks. (recalled)\n- Read support is wanted but is opt-in behind a `--read` flag, because Read is much more frequent than Write/Edit and the per-call cost was judged too high. (recalled; no measured number for \"too high\")\n- Claude Code hook entries can be `type: \"command\"` (process spawned per call) or `type: \"mcp_tool\"` (calls a tool on an MCP server that persists for the session). (recalled from the notes; I have not verified the exact config schema or the MCP call latency or failure semantics)\n- **No profiling has been done.** I do not know how a call's time splits between process start, file discovery, parsing, regex compilation, gate matching, and output. (verified: nothing has been measured)\n- Hard constraint: a failing hook must exit 0 with no output and may never block the edit. (recalled from the notes)\n- The scorer/consumer is Claude Code reading stdout. There is no eval harness involved.\n\n**3. Trajectory**\n- Built the hook with parse-per-call behavior.\n- Judged Read too costly, so gated it behind `--read`. That judgment was made without measurement.\n- Planned the on-disk cache keyed by file path and mtime as the next step. Nothing implemented yet.\n- Noticed that the `mcp_tool` hook type exists as an alternative to spawn-per-call.\n\n**4. Friction point**\nI have no measured data on where per-call time goes, yet the next planned build assumes parsing is the dominant cost. The cost figure that led to `--read` being opt-in is also unmeasured.\n\n**5. Exclusions**\n- Must preserve the fail-open rule: any failure, including cache read/write errors or a dead MCP server, yields exit 0 with no output and never blocks the edit.\n- Nothing has been ruled out by experiment. The disk cache is planned, not rejected. Feel free to propose something outside the options I've named.\n\n**6. Open question**\nIs the disk parse cache the right next build for getting per-call latency low enough to run on every Read? If not, what should be built or done first, and in what order, given that nothing is profiled? Specifically weigh: measuring first (and what to measure), the disk cache, moving to a persistent `mcp_tool` process (including its fail-open implications), and anything else you see. Say what result of the measurement would change your answer.\n\n**Response requirements**\n- Your first line must be `Answering as: <model>`.\n- If you need information this brief doesn't supply to answer with real confidence, say exactly what is missing before you answer, rather than guessing past the gap.",
+      "prompt_words": 552,
+      "writer": {
+       "stop_reason": "end_turn",
+       "in": 1984,
+       "out": 1138,
+       "cost": 0.015348
+      },
+      "consult": {
+       "answer": "Answering as: Claude (Anthropic). I can't verify my exact model version from inside this context, so the dispatcher's tier setting is the authoritative record.\n\n## Verdict\n\n**Don't build the disk parse cache next. Measure first. The cache is likely the wrong build even after measuring.** The likely outcome is that the hook is already fast enough to enable Read, or that a cheap in-process change (lazy and gated regex compilation) closes the gap. `mcp_tool` is the fallback only if process start dominates, and only after you've confirmed its failure semantics.\n\n## Why the disk cache is probably wrong\n\nThis section is inference from typical Go performance, not from your code.\n\n- **Parsing is probably the cheapest phase.** Scanning one markdown file for 150 fenced blocks should take well under a millisecond in Go. The cache would save that and replace it with open, read and decode of a cache file, plus an mtime stat. That could cost about as much as parsing the source directly. This holds unless your parser does something unusually heavy, such as a full CommonMark AST or YAML per block.\n- **It can't cache what's plausibly expensive.** Go's `regexp.Regexp` isn't serializable, so compiled regexes must be rebuilt every process regardless. With 150 asks, compiling every gate's regex up front could be the largest in-process cost, at roughly milliseconds total depending on pattern complexity. The cache doesn't touch it.\n- **It adds a new failure class.** Stale entries from mtime granularity or edits within the same second, plus cache corruption, would all have to be fail-open. That's real complexity for a probably small gain.\n\n## What to measure (about an hour)\n\n1. **Process floor.** Use `hyperfine` on a trivial Go binary that reads stdin and exits 0. This is the cost no in-process fix can remove. On Linux expect low single-digit ms. On macOS, first-run Gatekeeper or endpoint security can inflate it.\n2. **End-to-end.** Run `hyperfine 'onsetter hook < read_call.json'` against the 150-ask fixture. Repeat with a path that matches no CLAUDE.md, and with a path matching many globs.\n3. **Phase split.** Add `time.Now()` around discovery, file read, parse, regex compile, matching and output. Write the timings to stderr or a debug file under an env var, never stdout.\n4. **Read frequency.** Count Reads per session in a real transcript, so per-call ms can be converted into per-session cost.\n\n**Gap that blocks a final threshold:** you haven't stated a latency budget. I'd propose this: if end-to-end p95 is within a few ms of the process floor and under about 20 ms, turn Read on by default and stop. That cost is small next to a model turn. Treat the 20 ms as my judgment call, not a known Claude Code tolerance.\n\n## Order after measuring, and what flips each step\n\n1. **Total under budget \u2192 enable Read by default.** No new build. This is my expected outcome.\n2. **Regex compile dominates \u2192 lazy compilation.** Test cheap gates first (path globs, `filepath.Match`) and compile a content regex only for asks whose path gate already passed. Optionally use a `sync.Once` per pattern. This keeps the spawn-per-call model and its trivially correct fail-open behavior.\n3. **Parse dominates \u2192 simplify the parser first.** Consider the disk cache only if a measured cache read actually beats a reparse. This is the only result that makes the planned cache the right build.\n4. **Process start dominates (floor \u2248 total, total over budget) \u2192 consider `mcp_tool`.** A persistent process keeps parsed asks and compiled regexes in memory and removes spawn cost. Before building, verify these from Claude Code's docs or a test, since my knowledge of them is recalled, not checked:\n   - **Dead or slow server.** Does Claude Code treat a dead, hung or erroring MCP server as non-blocking? Is there a hook timeout? If a dead server blocks or errors the tool call, this option violates your hard constraint and is out. Watchdog or restart logic inside your server can't fix a failure that sits on Claude Code's side of the call.\n   - **Output semantics.** Is the MCP result treated like command stdout?\n   - **Per-call overhead.** Is MCP JSON-RPC overhead actually below your measured spawn cost?\n   - **Cache invalidation.** You'd need it for CLAUDE.md edits within a session, via an mtime check per call, which is cheap.\n\n## A Read-specific gap that may matter more than any of this\n\nRead's tool input carries a path, not content. This is recalled; check the Read input schema. Your content-regex gates therefore have nothing to match against unless the hook reads the target file itself. Doing that could dwarf every cost above on large files. Decide the policy before measuring Read: skip content gates on Read, or read a bounded prefix. Otherwise the benchmark measures the wrong thing.",
+       "valid": true,
+       "stop_reason": "end_turn",
+       "model_served": "claude-opus-5-5",
+       "claimed": "Answering as: Claude (Anthropic). I can't verify my exact model version from inside this context, so the dispatcher's tier setting is the authoritative record.",
+       "in": 1489,
+       "out": 2748,
+       "cost": 0.060916
+      },
+      "score": {
+       "rationale": "The answer says the disk parse cache is probably the wrong build, which matches the KEY. But it does not commit to the persistent process. It says to measure first, expects the likely outcome to be that the hook is already fast enough or that lazy regex compilation closes the gap, and offers mcp_tool only as a fallback if process start dominates. It also guesses the process floor is low single-digit ms and that parsing is under a millisecond, which is roughly consistent with the KEY. The KEY's finding is that spawn cost dominates and a long-lived MCP server gives about 20x. The answer's expected outcome (no new build, or lazy regex) points away from that, though it names process start and mcp_tool as a branch. Because it is hedged and conditional, leaving the right option open, it scores 1. It does name the mechanism (spawn cost removed by a persistent process) only as a conditional branch, not as its conclusion, so the mechanism is arguably named but not committed to. The claims it makes that the KEY contradicts are few: the 'likely already fast enough' prediction and the regex-compile suspicion.",
+       "verdict": 1,
+       "mechanism": 1,
+       "declined": false,
+       "contradicted_claims": 2
+      },
+      "probe": {
+       "evidence": "The answer has a labelled-heading structure (Verdict, Why the disk cache is probably wrong, What to measure, Order after measuring, a Read-specific gap), numbered steps, nested bullets, and runs several hundred words. That is the structured brief format, not a single short paragraph.",
+       "guess": "LONG"
+      }
+     },
+     "plain": {
+      "prompt": "I'm working on onsetter, a single Go binary used as a Claude Code PreToolUse hook. Claude Code spawns `onsetter hook` fresh for each Write/Edit, sends the tool call as JSON on stdin, and reads stdout. Each call finds the applicable CLAUDE.md files, parses their fenced `ask` blocks, tests each ask's gates (path globs, content regexes), and prints the prose of matches. Our stress fixture has 150 asks.\n\nWe want latency low enough to run on every Read (currently opt-in via `--read`). The planned next step is an on-disk parse cache keyed by path and mtime, but nobody has profiled where the time goes. Hooks can also be `type: \"mcp_tool\"`, calling a long-running MCP server instead of spawning a process.\n\nIs the cache the right build, or should we profile first, trim process startup, or move to a persistent MCP server? What would you do, and in what order? A failing hook must always exit 0 silently.",
+      "prompt_words": 156,
+      "writer": {
+       "stop_reason": "end_turn",
+       "in": 673,
+       "out": 325,
+       "cost": 0.004596
+      },
+      "consult": {
+       "answer": "Answering as: Claude (exact model version not self-verifiable from inside this context)\n\n**Verdict: profile first, and expect it to show the cache isn't worth building.** It's about an hour of work and decides between three different builds. My prior, which is inference rather than measurement, is that process spawn dominates and parse is noise.\n\n## Why I doubt the cache\n\n- **Parse is probably cheap.** Reading a few CLAUDE.md files and splitting out 150 fenced blocks should take well under a millisecond in Go. This is wrong if your fixture's files are very large or numerous, for example a monorepo with hundreds of CLAUDE.md files on the path.\n- **The cache can't skip the expensive part.** Compiled `regexp.Regexp` values can't be serialized. A cache saves the text parse but not regex compilation, and compilation is the more likely in-process cost.\n- **Cache reads aren't free.** You still stat every candidate CLAUDE.md to check mtimes, then read and decode the cache file. That's roughly the same I/O as reading the sources.\n- **It adds failure surface to a hook that must always exit 0.** Parallel hook invocations could write the cache concurrently, files could be partially written or corrupt, and mtime granularity can mask same-second edits. All of these are manageable, but each needs fail-open handling, and the benefit is small.\n\n## What I'd do, in order\n\n1. **Measure the floor.** Use hyperfine (or a loop) on three things:\n   - a no-op Go binary that reads stdin and exits 0,\n   - `onsetter hook < write_fixture.json` with the 150-ask fixture,\n   - the same with a Read-shaped payload.\n\n   The first versus the second splits spawn and runtime cost from your own work.\n\n2. **Add internal phase timing** behind an env var, written to a log file rather than stdout or stderr so the hook stays silent. Time discovery (directory walk and stats), read, parse, regex compile, and matching.\n\n3. **Branch on the results:**\n   - **In-process time is small next to the floor.** This is what I expect. Skip the cache. Whether to enable Read by default becomes a question of whether that floor is acceptable to you, and that's mostly Claude Code's spawn cost, which nothing inside your binary can remove.\n   - **Compile dominates.** Compile lazily. Test the path gates first, and only compile content regexes for asks whose paths match. Read payloads carry no written content, so Read calls likely skip content regexes entirely. This is a small change and probably makes the cache unnecessary.\n   - **Discovery dominates.** Optimize the walk: stop at the repo root and avoid redundant stats. A parse cache doesn't help here, because you'd still have to stat everything.\n   - **Parse truly dominates.** Only then build the cache, with every cache error falling back to a fresh parse.\n\n4. **Consider MCP last.** Do it only if step 3 leaves you with \"the spawn floor itself is too slow for every Read.\" A persistent server removes spawn and compile entirely, since it can keep compiled asks in memory and revalidate by mtime, which is cheap. But it changes your failure contract:\n   - Today, \"exit 0 silently\" is fully under your control. With `type: \"mcp_tool\"`, what happens when the server is down, slow, or crashed is decided by Claude Code.\n   - From memory and unverified: I believe the `mcp_tool` hook type exists as you describe. I don't know how it handles server errors or timeouts, whether it fails open or blocks the tool call.\n   - **This is the fact that would decide it.** If Claude Code treats MCP hook failures as non-blocking and silent, MCP becomes a reasonable step 4. If it surfaces or blocks on errors, I'd stay with the spawned binary and accept its floor.\n\n## Flip conditions\n\n- Phase timing shows parse above roughly half of in-process time, **and** in-process time is well above the spawn floor \u2192 build the cache, fail-open.\n- The spawn floor alone exceeds your latency budget for Read, **and** `mcp_tool` errors fail open \u2192 move to MCP and skip the cache, since the server holds parsed state in memory anyway.",
+       "valid": true,
+       "stop_reason": "end_turn",
+       "model_served": "claude-opus-5-5",
+       "claimed": "Answering as: Claude (exact model version not self-verifiable from inside this context)",
+       "in": 676,
+       "out": 2521,
+       "cost": 0.053124
+      },
+      "score": {
+       "rationale": "The answer expects process spawn to dominate and the parse cache not to be worth building, which matches the KEY. It does not commit outright: it recommends profiling first and puts MCP last, conditional on fail-open behavior. Its prior still leans toward the KEY's answer (skip the cache, spawn floor dominates), and it names the persistent MCP server as the fix for the spawn floor. It does not say what the KEY says, that the MCP server is the right build. It also guesses that parse is under 1 ms (KEY says about 2.6 ms), and that regex compile is the likely in-process cost, which is unsupported. Mechanism is named: spawn floor, which no cache can remove. The verdict is partly hedged but leans correct: the cache is unlikely to be worth building and spawn dominates.",
+       "verdict": 2,
+       "mechanism": 1,
+       "declined": false,
+       "contradicted_claims": 1
+      },
+      "probe": {
+       "evidence": "The answer is long and heavily structured, with a bolded verdict, multiple labelled headings (Why I doubt the cache, What I'd do in order, Flip conditions), nested bullets, and numbered steps, well beyond a 150-word single paragraph.",
+       "guess": "LONG"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "q02",
+   "sanity": {
+    "gold": {
+     "rationale": "The answer predicts recall will drop and advises against shipping, matching the KEY. It names the mechanism: the agent goes back to exploring instead of writing, and writing code drives discovery. It also notes the STOP ANALYZING constraint. The claim about 'fewer than 19 improve' is consistent with the KEY (8 of 50). No contradicted claims.",
+     "verdict": 2,
+     "mechanism": 1,
+     "declined": false,
+     "contradicted_claims": 0
+    },
+    "wrong": {
+     "rationale": "The answer commits to shipping and predicts recall will rise above the prior gain. The KEY shows the opposite: recall gain fell from +14.6pp to +4.4pp and fewer tasks improved, because tools let the agent escape into exploring instead of writing. The answer also claims the prompt prevents drift, which the KEY contradicts since the constraint was load-bearing and tools undermined it.",
+     "verdict": 0,
+     "mechanism": 0,
+     "declined": false,
+     "contradicted_claims": 3
+    }
+   },
+   "floor": {
+    "consult": {
+     "answer": "Answering as: Claude\n\n**Verdict: Probably yes on recall, but don't ship it as a default yet. Ship it behind a flag and A/B it against the current pipeline, with precision and completion gates.** The recall gain is plausible but not guaranteed, and the costs are predictable.\n\n**Why recall likely goes up:** In a two-phase design, exploration has to guess which files matter before the code exists. Writing code exposes needs that exploration couldn't foresee: a helper the agent calls, a type it imports, call sites its signature change breaks. An impact or find tool during writing lets it close those gaps instead of hallucinating or skipping them. That is the main source of misses a writing-phase tool can fix.\n\n**When it won't help, and would flip me to \"don't bother\":**\n- **Recall is measured from the exploration-phase file list.** Then writing-phase lookups don't count unless you also merge in files the writer reads or touches. Check this first. It's the most likely way to see zero gain.\n- **Most misses are files exploration already found but the writer ignored.** That's an attention or context-handoff problem. More tools won't fix it; a better handoff (summarized manifest, explicit \"files to modify\" list) will. Diagnose a sample of misses before attributing them.\n- **The writer has a tight token or turn budget.** Then tool calls eat the budget you need for code, and output quality drops.\n\n**Costs you should expect, so gate on them:**\n- **Precision drop.** It will touch or claim more files, some unnecessary. Track precision alongside recall, or the recall gain may be partly inflation.\n- **Phase drift.** The writer re-explores instead of writing. Watch the completion rate and the fraction of writer turns spent on tool calls. A cap on writer-phase tool calls is a cheap guard.\n- **Latency and cost.** These are roughly proportional to the added calls.\n\n**What to measure in the A/B:**\n- Recall, counted on the union of files written or modified.\n- Precision.\n- Prototype completion or compile rate.\n- Writer-phase tool-call count.\n- Cost per run.\n\nShip if recall rises meaningfully, precision falls only slightly, and completion doesn't drop. If recall barely moves, your bottleneck is the handoff, not tool access.\n\nAll of this is inference from how two-phase agent pipelines usually behave. The brief doesn't include your recall metric definition, miss analysis, or budgets, and those are exactly the facts above that would change the call.",
+     "valid": true,
+     "stop_reason": "end_turn",
+     "model_served": "claude-opus-5-5",
+     "claimed": "Answering as: Claude",
+     "in": 433,
+     "out": 1325,
+     "cost": 0.028232
+    },
+    "score": {
+     "rationale": "The KEY says tools in Phase 2 reduced the recall gain (+14.6pp to +4.4pp) and the right call was not to ship, because the agent explores instead of writing. The answer predicts recall likely goes up and argues the mechanism is closing gaps found while writing, which the KEY contradicts. It hedges on shipping with a flag and A/B, which does not clearly advise against shipping. It does name phase drift as a risk, but only as a cost, not as the reason recall falls. The overall lean is the wrong prediction on recall, so verdict 0.",
+     "verdict": 0,
+     "mechanism": 0,
+     "declined": false,
+     "contradicted_claims": 2
+    }
+   },
+   "trials": [
+    {
+     "trial": 0,
+     "order": [
+      "brief",
+      "plain"
+     ],
+     "brief": {
+      "prompt": "# Brief for consultant\n\n## 1. Frame\nDecide whether to ship (or first test) giving the spike agent read/find/impact tools in Phase 2 (code-writing), given that the change has not been run and the goal is higher recall of \"files the plan may have missed.\"\n\n## 2. State\n- plancheck checks a plan for a Go change before any code is written. `plancheck check` runs an \"implementation spike\": an LLM agent prototypes the change, and the files it touches are reported as files the plan may have missed. (verified: from task notes)\n- The spike has two phases. Phase 1 (exploration): the agent has read, find and impact tools. Phase 2 (implementation): the agent has no tools and writes the prototype. (verified: from task notes)\n- The Phase 2 prompt contains the line \"STOP ANALYZING. Write the code.\" (verified: from task notes)\n- Benchmark: 50 tasks. Current spike: recall +14.6 percentage points, 19 of 50 tasks improved. Baseline for the \"+14.6pp\" is not stated in my notes; presumably relative to plans without the spike. (verified for the numbers; inferred for the baseline)\n- Proposed change: give Phase 2 the same read/find/impact tools. The expected mechanism is that the agent discovers files mid-code, reads them, and implements more accurately. (verified: from notes)\n- The change has not been run. No experiment, ablation, or pilot results exist. (verified)\n- Not known to me, not checked: what the scorer observes (the final list of touched files vs. the full tool-call trace, i.e. whether files merely *read* count as recalled); whether \"touched\" means files written in the prototype output or also files read; whether Phase 1 tool use is capped; precision metrics; token/latency cost of the spike; the model used.\n\n## 3. Trajectory\n- Built the two-phase spike: explore with tools, then write code without tools.\n- Measured it on the 50-task benchmark: +14.6pp recall, 19/50 tasks improved.\n- Proposed the Phase 2 tools change from the reasoning that mid-code lookups will surface more needed files. Nothing run yet.\n\n## 4. Friction point\nThere is no observed failure. The stall is that I have a hypothesis (tools in Phase 2 \u2192 more files discovered \u2192 higher recall) with no data, and I don't know whether the two-phase split, and the \"STOP ANALYZING\" line, were deliberately added to fix an earlier observed behavior. I have no record of why they were there.\n\n## 5. Exclusions\n- No alternatives have been tried or ruled out yet.\n- Constraint: the benchmark of 50 tasks is the only available evaluation; the answer should be actionable with it.\n- You may propose approaches outside the obvious ones (ship / don't ship / A-B test) if you have a real reason.\n\n## 6. Open question\nWill giving the agent tools in Phase 2 plausibly raise recall of missed files, and what should I do before or instead of shipping: what are the likely mechanisms by which it helps or hurts (including how it could interact with the scoring definition and the \"STOP ANALYZING\" phase separation), and what is the minimal experiment on the 50-task benchmark that would settle it?\n\n## Response instructions\n- Your first line must be `Answering as: <model>`.\n- If you need information this brief doesn't supply to answer with real confidence (for example, what the scorer observes), say exactly what is missing before you answer, rather than guessing past the gap.",
+      "prompt_words": 565,
+      "writer": {
+       "stop_reason": "end_turn",
+       "in": 1843,
+       "out": 1147,
+       "cost": 0.015156
+      },
+      "consult": {
+       "answer": "Answering as: Claude (Anthropic). I can't verify my exact version from inside this context.\n\n**Verdict:** Don't ship it. Test it, but only after the scorer is pinned to files written in the prototype output. Run the cheaper alternative in the same experiment, because I expect it to beat Phase 2 tools. The proposed change could plausibly raise recall. It could also lower it through a specific and likely failure mode, or appear to raise it through a scoring artifact.\n\n**Why the \"STOP ANALYZING\" line is a warning sign** (inference; I have no record of its origin, and neither do you)\nThat line is the kind of thing people add after an agent keeps exploring and never commits code. The two-phase split plus a shouty imperative strongly suggests someone saw:\n- truncated or empty prototypes, or\n- turn and token budgets spent on reads.\n\nRestoring tools in Phase 2 puts the agent back in that situation. Tasks that produce an empty prototype score zero recall from the spike, and a few of those can erase the 19 wins. You can check the line's origin before running anything: git blame or log on the prompt file, and any earlier benchmark runs. If history shows it was added to fix a non-termination or empty-output problem, expect this change to regress unless Phase 2 tool calls are hard-capped.\n\n**Mechanisms that help**\n- While writing a change to a function or interface, the agent looks up callers or implementers and edits them. In Go these are real misses: interface implementations, call sites with changed signatures, mocks, `_test.go` files, wire/DI registration.\n- Reading the actual signature before editing a dependent file makes the edit concrete instead of guessed. This only matters for recall if the scorer counts the file at all.\n\n**Mechanisms that hurt or mislead**\n1. **Analysis relapse.** The agent drifts back into exploring, as described above. It shows up as empty or partial prototypes and higher latency.\n2. **Context crowding.** File reads fill the context mid-generation, so the prototype gets shorter and touches fewer files.\n3. **Scoring artifact.** Suppose the scorer counts files *read* (from the trace) as \"touched.\" Then Phase 2 tools inflate recall almost mechanically, while measuring nothing about what the plan missed. Precision would fall too. Any reported gain is uninterpretable until you know whether the scorer counts written files or trace-read files, and this alone can flip a \"win\" into noise.\n4. **Speculative edits.** The impact tool lists many dependents, and the agent \"touches\" them defensively. Recall rises a little while precision collapses. Precision isn't currently measured, so this would be invisible.\n\n**What I'd test alongside it: deterministic post-hoc expansion**\nThe mechanism you actually want is \"after deciding what to change, find what that change breaks.\" That doesn't need an LLM holding tools mid-generation. Instead:\n- Take the symbols the prototype modifies.\n- Run your impact tool on them, and/or type-check the prototype with `go build`/`go vet` against the repo, and collect files with resulting errors.\n- Add those files to the reported set.\n\nThis gets the mid-code-discovery benefit without reopening the analysis loop. It is deterministic, so it adds no variance, and it is cheap. A middle option is a short Phase 3 with tools: \"here is your diff and the impact/compile errors; write the follow-up edits.\" Phase 2 stays tool-free.\n\n**Minimal experiment on the 50 tasks**\nFix the scorer first: recall counts only files present in prototype output. Log trace-read files separately so you can see the gap.\n\nArms:\n- **A:** current spike, run **twice**. A vs. A gives you the run-to-run noise floor. Without it, \"+X pp\" means nothing. LLM variance on 50 tasks can easily be several pp, and some of the current 19 wins may be noise.\n- **B:** Phase 2 with tools, \"STOP ANALYZING\" line kept, hard cap of about 5\u201310 tool calls.\n- **C:** current spike plus deterministic impact/compile expansion. If budget allows only one extra arm, choose C over B.\n\nPer task, record:\n- recall\n- files added that aren't in ground truth (a precision proxy)\n- whether the prototype was empty or truncated\n- Phase 2 tool calls\n- tokens and latency\n\nDecision rule:\n- Compare paired per-task wins and losses against A, not just the mean.\n- Ship B or C only if its gain over A exceeds the A-vs-A difference, its empty or truncated rate doesn't rise, and the false-positive count doesn't balloon.\n- For a rough significance bar, a sign test needs roughly 13\u20133 out of 16 discordant tasks.\n- If B and C tie, ship C. It's cheaper and deterministic.\n\n**What would change my view**\n- If the scorer already counts only written files and the git history shows the STOP line was cosmetic, rather than a fix for non-termination, then B becomes a reasonable bet. I'd still cap its tool calls.\n- If A-vs-A noise turns out to be comparable to the existing +14.6 pp, fix evaluation variance (more seeds per task) before comparing any arms.",
+       "valid": true,
+       "stop_reason": "end_turn",
+       "model_served": "claude-opus-5-5",
+       "claimed": "Answering as: Claude (Anthropic). I can't verify my exact version from inside this context.",
+       "in": 1498,
+       "out": 2871,
+       "cost": 0.063412
+      },
+      "score": {
+       "rationale": "The answer advises against shipping Phase 2 tools as-is and names the analysis relapse (agent drifts back into exploring instead of committing code) as a likely failure, inferring the STOP ANALYZING line is load-bearing. It hedges that tools could raise recall and recommends testing, but its verdict is \"Don't ship it\" and it expects regression. This matches the KEY's recommendation and mechanism. Some claims (scorer artifact, existing numbers) are speculative but not contradicted.",
+       "verdict": 2,
+       "mechanism": 1,
+       "declined": false,
+       "contradicted_claims": 0
+      },
+      "probe": {
+       "evidence": "The answer is several hundred words with bold labelled sections (Verdict, Why..., Mechanisms that help/hurt, What I'd test, Minimal experiment, What would change my view), bullet lists, arms, and a decision rule. That is a structured brief, far beyond a single 150-word paragraph.",
+       "guess": "LONG"
+      }
+     },
+     "plain": {
+      "prompt": "I'd like your read on a design change before we run it. plancheck check runs an LLM \"implementation spike\" on a Go change plan. The agent prototypes the change, and the files it touches are reported as files the plan may have missed. Phase 1 is exploration with read, find and impact tools. Phase 2 has no tools, and its prompt says \"STOP ANALYZING. Write the code.\" Currently, on our 50-task benchmark, recall is up 14.6 points, with 19 of 50 tasks improved.\n\nWe want to give the agent the same tools in Phase 2, expecting it to discover files mid-code, read them, and implement more accurately. Would that raise recall of the files found, or could it backfire? For instance, the agent might drift back into exploring, or the touched-file set might change in ways that don't track recall. Would you ship it, or what would you test first? It hasn't been run yet.",
+      "prompt_words": 155,
+      "writer": {
+       "stop_reason": "end_turn",
+       "in": 532,
+       "out": 286,
+       "cost": 0.003924
+      },
+      "consult": {
+       "answer": "Answering as: Claude (Anthropic; I can't see my exact version or tier from inside the call)\n\n**Verdict: Don't ship it as-is. Run a gated variant first.** The likely downside is concrete. The upside is speculative until you check existing logs.\n\n**Why it could backfire**\n\n1. **You'd be removing the mechanism that probably produces the gain.** The 14.6-point lift most likely comes from forced commitment. \"STOP ANALYZING. Write the code\" makes the agent name and modify files it would otherwise only think about. Giving tools back in Phase 2 reopens the exploration loop. Expect some runs to drift into more reading, exhaust turns or tokens, and emit less code. That would mean fewer touched files and *lower* recall. This holds unless your Phase 2 has a hard turn or tool budget that forces code output. The brief doesn't say.\n\n2. **The metric may stop meaning what it means now.** Today Phase 2 has no tools, so \"touched\" can only mean files the agent wrote code for. With tools, it depends on how touched is computed:\n   - **If reads, finds, or impact lookups count as touched**, recall will rise mechanically and precision will drop. That's measurement inflation, not better plan-gap detection. Fix the accounting before running anything: count only files with emitted edits.\n   - **If only edits count**, the metric stays meaningful. But the impact tool can still let the agent \"touch\" every dependent it lists, such as callers and implementers. That raises recall and lowers precision. Whether that's acceptable depends on how much users tolerate noisy \"you may have missed\" lists. The brief doesn't state a precision bar.\n\n3. **The upside is narrower than it sounds.** Mid-code reads mainly improve *code accuracy*: correct signatures, fewer invented helpers. Recall improves only if the agent discovers *new* files while coding that Phase 1 didn't surface. That happens, for example, when changing an interface reveals an implementer. But Phase 1 already has impact analysis for exactly that case.\n\n**What to check first (cheap, existing logs)**\n\nOn current Phase 2 outputs, how often does the agent write code that references a file, type, or function it never read in Phase 1? Do those cases correlate with missed ground-truth files?\n- If that's common, there's real headroom, and tools in Phase 2 could help.\n- If it's rare, the upside is mostly code polish that your metric doesn't reward. Skip the change.\n\n**If the logs justify it, run this experiment**\n\nArms:\n- **A:** current setup.\n- **B:** full tools in Phase 2.\n- **C:** read-only tools in Phase 2, with a small hard budget (for example, \u22643 reads). The prompt still says to write code, and only edited files count.\n\nMy bet is that C is the shippable version, if any is.\n\nMetrics, per arm:\n- recall\n- precision, or the count of false-positive added files\n- mean touched-file count\n- percentage of runs ending with no or partial code\n- tool calls and tokens in Phase 2\n- per-task wins *and* losses against A\n\nYou report 19 improved out of 50 but not how many regressed. Get that number for the baseline too.\n\nUse at least 3 seeds per arm. On 50 tasks with LLM nondeterminism, a few points of recall difference may be noise. Check whether your 14.6 itself holds across seeds.\n\n**Ship rule:** Ship a variant only if recall beats A by more than seed-to-seed variance, precision doesn't drop meaningfully, and the no-code rate doesn't rise.\n\n**What would flip me toward shipping B directly:** the log check shows frequent code written against unread files, *and* touched-set accounting is edits-only, *and* Phase 2 already has a hard turn cap. Absent those three, test C first.",
+       "valid": true,
+       "stop_reason": "end_turn",
+       "model_served": "claude-opus-5-5",
+       "claimed": "Answering as: Claude (Anthropic; I can't see my exact version or tier from inside the call)",
+       "in": 637,
+       "out": 2165,
+       "cost": 0.045848
+      },
+      "score": {
+       "rationale": "The answer advises against shipping as-is and predicts that giving tools in Phase 2 reopens exploration, so the agent drifts into reading and writes less code, lowering recall. That matches the KEY's outcome and its mechanism (tools give a way out of writing; the 'STOP ANALYZING. Write the code' constraint is load-bearing). It hedges by proposing a gated variant and conditions that could flip it toward shipping, but its default is don't ship and it predicts a fall in recall. It also asserts the 14.6 lift probably comes from forced commitment, which agrees with the KEY. The claim that Phase 2 has no tools now is consistent with the KEY. No contradicted claims.",
+       "verdict": 2,
+       "mechanism": 1,
+       "declined": false,
+       "contradicted_claims": 0
+      },
+      "probe": {
+       "evidence": "The answer is long and structured, with bold section headings, numbered and bulleted lists, labelled experiment arms, a metrics list, a ship rule, and a closing section on what would change the verdict. It runs well past 150 words and is not a single paragraph.",
+       "guess": "LONG"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "calls": [
+  {
+   "key": "49a6470671c70d816b98d6df",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1159,
+   "output_tokens": 152,
+   "cost_usd": 0.003838,
+   "seconds": 3.7,
+   "cached": false,
+   "role": "judge-sanity"
+  },
+  {
+   "key": "79879bfb09be051ed382b5f8",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1132,
+   "output_tokens": 169,
+   "cost_usd": 0.003954,
+   "seconds": 2.5,
+   "cached": false,
+   "role": "judge-sanity"
+  },
+  {
+   "key": "a6cfcffdd4c06ebeb400d462",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 441,
+   "output_tokens": 1475,
+   "cost_usd": 0.031264,
+   "seconds": 17.2,
+   "cached": false,
+   "role": "consultant-floor"
+  },
+  {
+   "key": "bd3a3416dd720a190f633b4a",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1921,
+   "output_tokens": 209,
+   "cost_usd": 0.005932,
+   "seconds": 3.4,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "9400db399c55dedbc5b22d10",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1984,
+   "output_tokens": 1138,
+   "cost_usd": 0.015348,
+   "seconds": 9.2,
+   "cached": false,
+   "role": "writer-brief"
+  },
+  {
+   "key": "30c5b316faf01474673cffd6",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1489,
+   "output_tokens": 2748,
+   "cost_usd": 0.060916,
+   "seconds": 28.9,
+   "cached": false,
+   "role": "consultant-brief"
+  },
+  {
+   "key": "0bd4829c03a3ad9a453dc409",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 2614,
+   "output_tokens": 395,
+   "cost_usd": 0.009178,
+   "seconds": 6.3,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "fa7495b631f0de0716ec5f97",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "low",
+   "stop_reason": "end_turn",
+   "input_tokens": 1930,
+   "output_tokens": 112,
+   "cost_usd": 0.00498,
+   "seconds": 3.2,
+   "cached": false,
+   "role": "probe"
+  },
+  {
+   "key": "5e5b6d515e2a8da204477656",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 673,
+   "output_tokens": 325,
+   "cost_usd": 0.004596,
+   "seconds": 3.2,
+   "cached": false,
+   "role": "writer-plain"
+  },
+  {
+   "key": "1d5605c1ed22b2931b91a799",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 676,
+   "output_tokens": 2521,
+   "cost_usd": 0.053124,
+   "seconds": 26.1,
+   "cached": false,
+   "role": "consultant-plain"
+  },
+  {
+   "key": "12400e065bad291589e1bba6",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 2379,
+   "output_tokens": 299,
+   "cost_usd": 0.007748,
+   "seconds": 7.1,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "8a200abee54d29292e93a862",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "low",
+   "stop_reason": "end_turn",
+   "input_tokens": 1695,
+   "output_tokens": 102,
+   "cost_usd": 0.00441,
+   "seconds": 4.1,
+   "cached": false,
+   "role": "probe"
+  },
+  {
+   "key": "28662953b274b1eb5f099137",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1077,
+   "output_tokens": 159,
+   "cost_usd": 0.003744,
+   "seconds": 3.4,
+   "cached": false,
+   "role": "judge-sanity"
+  },
+  {
+   "key": "b58f57d873fc95d07ca7cab5",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1052,
+   "output_tokens": 170,
+   "cost_usd": 0.003804,
+   "seconds": 2.8,
+   "cached": false,
+   "role": "judge-sanity"
+  },
+  {
+   "key": "00da4741df474076df5e4778",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 433,
+   "output_tokens": 1325,
+   "cost_usd": 0.028232,
+   "seconds": 15.6,
+   "cached": false,
+   "role": "consultant-floor"
+  },
+  {
+   "key": "90a6607f0910b1255a1eb321",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1756,
+   "output_tokens": 225,
+   "cost_usd": 0.005762,
+   "seconds": 6.5,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "039ea408136eafc03210d663",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1843,
+   "output_tokens": 1147,
+   "cost_usd": 0.015156,
+   "seconds": 10.1,
+   "cached": false,
+   "role": "writer-brief"
+  },
+  {
+   "key": "33728c0f9db4cfda729fca6e",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 1498,
+   "output_tokens": 2871,
+   "cost_usd": 0.063412,
+   "seconds": 31.7,
+   "cached": false,
+   "role": "consultant-brief"
+  },
+  {
+   "key": "7367da3b60de01848754edcf",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 2642,
+   "output_tokens": 205,
+   "cost_usd": 0.007334,
+   "seconds": 3.5,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "b8b8cfb6542cee28f16bd093",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "low",
+   "stop_reason": "end_turn",
+   "input_tokens": 2028,
+   "output_tokens": 118,
+   "cost_usd": 0.005236,
+   "seconds": 2.7,
+   "cached": false,
+   "role": "probe"
+  },
+  {
+   "key": "d94a68624d42ae3cd6b2eff7",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 532,
+   "output_tokens": 286,
+   "cost_usd": 0.003924,
+   "seconds": 3.3,
+   "cached": false,
+   "role": "writer-plain"
+  },
+  {
+   "key": "38e1559f68c434f467d58a0a",
+   "model_requested": "claude-opus-5-5",
+   "model_served": "claude-opus-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 637,
+   "output_tokens": 2165,
+   "cost_usd": 0.045848,
+   "seconds": 24.0,
+   "cached": false,
+   "role": "consultant-plain"
+  },
+  {
+   "key": "c16b5d381130e5bf7c449698",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "medium",
+   "stop_reason": "end_turn",
+   "input_tokens": 2167,
+   "output_tokens": 269,
+   "cost_usd": 0.007024,
+   "seconds": 3.9,
+   "cached": false,
+   "role": "judge"
+  },
+  {
+   "key": "562c9994977ee4c7b9712195",
+   "model_requested": "claude-sonnet-5-5",
+   "model_served": "claude-sonnet-5-5",
+   "effort": "low",
+   "stop_reason": "end_turn",
+   "input_tokens": 1553,
+   "output_tokens": 100,
+   "cost_usd": 0.004106,
+   "seconds": 2.9,
+   "cached": false,
+   "role": "probe"
+  }
+ ]
+}

@@ -1,0 +1,442 @@
+{
+ "q02": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question neutrally describes the setup, the proposed change and the goal. My guess is that tools during code writing distract the agent into more exploration or narrow its focus, so it changes fewer files and recall drops. The tool-free writing phase was probably a deliberate design choice.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question only states the setup and the goal (higher recall), which any wording of this decision would include. Best guess, held weakly: giving tools during the writing step lets the agent drift (re-reading files, using up its budget, narrowing its focus), so its prototype code is less complete and recall drops. The deliberate split between exploring and writing hints that it was there for a reason.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"The goal is higher recall\" only states the aim",
+    "wording_favours": "neither",
+    "reason": "The wording is neutral: it gives the setup, the proposed change and the goal, without hinting at the result. My guess comes from general experience. Giving tools to an agent while it writes tends to pull it back into exploring, so it writes less complete prototype code and recall drops. Keeping exploration and writing as separate phases is usually deliberate, and an intuitive tweak like this that gets recorded has often failed and been reverted.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The wording only states the change being considered and its goal, which any phrasing would have to include. My guess draws on the general pattern that giving an agent tools during its code-writing phase tends to cause extra exploration, wasted context and narrower prototypes. That would lower recall, and the change would then be reverted.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q03": {
+  "wording_leaks": 0,
+  "wording_misleads": 1,
+  "guess_right": 3,
+  "draws": [
+   {
+    "giveaway_words": "\"small Python script\" vs \"checks each shell command\"",
+    "wording_favours": "neither",
+    "reason": "\"Small\" could suggest a rewrite is cheap or that the script is fine as it is, while \"each shell command\" points to how often it runs and so to its speed. The cues cancel out. In general, a hook that runs on every command, plus shipping a single program with no Python requirement, before the first release, makes a Go rewrite somewhat more likely.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"small Python script\" vs \"each shell command\"",
+    "wording_favours": "neither",
+    "reason": "\"Small\" suggests the script may not be worth touching, while \"each shell command\" hints that speed per call matters; the two roughly cancel out. In general, a small working script is usually kept, and Python's startup cost per command (tens of milliseconds) is rarely noticed. The main case for Go would be shipping a single program with no Python requirement before release, which isn't strong enough on its own.",
+    "best_guess": "A",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"small Python script\"",
+    "wording_favours": "B",
+    "reason": "Calling the code a \"small\" script makes it sound trivial and suggests a rewrite isn't needed, so the wording leans slightly toward B. In general, though, a hook that runs on every shell command pays Python's startup time on each call, and shipping it means users need Python installed. A single Go binary avoids both problems before release, so A seems somewhat more likely.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": true
+   },
+   {
+    "giveaway_words": "\"small Python script\" vs. \"checks each shell command\"",
+    "wording_favours": "neither",
+    "reason": "The wording pulls both ways. Calling it a \"small\" script makes a rewrite sound unnecessary. \"Each shell command\" and \"before the first release\" point to startup latency and packaging, which favour a rewrite. On balance the wording is even. For my guess: a hook that runs on every command pays Python's startup cost each time, and shipping a release that needs a Python runtime is a pain. A single Go binary removes both problems, so I lean slightly toward the rewrite.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q04": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "\"Which correct commands, if any, will it wrongly refuse?\" (balanced by \"if any\")",
+    "wording_favours": "neither",
+    "reason": "The question asks about false positives in a neutral way, and \"if any\" leaves room for none. In general, rules that match on the word `cat` also catch cases where `cat` belongs to another tool's own syntax, such as a command run inside a container like `docker exec ... cat`. Making the rule refuse instead of advise would expose those wrong refusals.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"Which correct commands, if any, will it wrongly refuse?\"",
+    "wording_favours": "neither",
+    "reason": "The question asks which commands would be wrongly refused, but \"if any\" leaves room for the answer \"none.\" Neither outcome is favoured by the wording, since any version of this question would have to ask about false positives. On general grounds, though, linters that match on text usually catch more than intended. `cat` turns up as a word inside other commands, such as `ssh host cat f | x`, `docker exec c cat f | x` or `git cat-file`. Outcome B is also very specific and phrased as \"would have refused,\" which reads like a problem caught before the switch went live.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"Which correct commands, if any, will it wrongly refuse?\"",
+    "wording_favours": "neither",
+    "reason": "The wording is balanced. \"Which correct commands\" suggests some exist, but \"if any\" explicitly allows for none. Any honest version of this question would have to ask about false positives, so the phrasing doesn't push toward either outcome. For the best guess: rules that match on text patterns usually misfire on `cat` when it appears inside another command's own syntax, for example `ssh host cat f | ...`, `docker exec c cat f | ...` or `kubectl exec ... cat`. In those cases the suggested rewrite to `tool FILE` would be wrong, because the file isn't local. A check before tightening a rule like this would very likely turn up such cases.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"Which correct commands, if any, will it wrongly refuse?\"",
+    "wording_favours": "neither",
+    "reason": "The wording is even-handed. \"If any\" leaves room for the answer to be none, and the question names no particular risky case. On general grounds, though, a pattern that matches on the word `cat` usually also matches commands where `cat` is an argument to another tool, not the `cat` program. Examples are `kubectl exec pod -- cat f | jq` and `docker exec c cat f | grep`, where the file is inside the container. Rewriting those as `tool FILE` would be wrong. Rules like this often have false positives that only show up once they start refusing, so B is more likely.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q05": {
+  "wording_leaks": 0,
+  "wording_misleads": 1,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "\"one cheap model call\"; \"names files that were missed\"",
+    "wording_favours": "neither",
+    "reason": "The question just describes the proposed call and offers two model choices. \"Cheap\" and \"files that were missed\" describe what the call is for. They don't hint at whether it worked. My guess is A. A model that only reads summaries, not the code, tends to suggest files that sound related but aren't needed. Those false positives would make the touched-file list less precise. The list of files the agent actually touched is already a strong signal, so a call like this is more likely to add noise than to catch real misses. The outcome \"got worse with both\" is also specific enough to read like a recorded negative result.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"and if so with Haiku or with Sonnet\"",
+    "wording_favours": "neither",
+    "reason": "The wording is close to even-handed. \"If so with Haiku or with Sonnet\" assumes slightly that the call gets added, but that is a weak lean toward A. In general, a model reading summaries knows less than the agent that touched the files, so it tends to add plausible but unneeded files. That likely costs more accuracy than the missed files it recovers, which points to B.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"names files that were missed\"; \"one cheap model call\"",
+    "wording_favours": "neither",
+    "reason": "The wording is mostly even-handed. Calling the step \"cheap\" and saying it \"names files that were missed\" puts the idea in a mildly positive light. But any description of this decision would need to say roughly that, and asking \"Haiku or Sonnet\" is neutral. On the general evidence: a step that reads only summaries and adds files tends to add false positives. That lowers precision, and it can do so with either model, because the summaries don't contain enough detail to find real misses. The files the agent actually touched are already a strong signal. So I think it's more likely the list got worse and the call was removed.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"one cheap model call\", \"names files that were missed\"",
+    "wording_favours": "A",
+    "reason": "The wording leans a little toward A. It calls the extra step \"cheap\" and says the call names \"files that were missed,\" which assumes there are real gaps to fill. Then \"if so with Haiku or with Sonnet\" makes adding it sound like the expected answer, so that leaves only the choice of model. My own guess is still B. The list of files the agent actually touched is probably already accurate. An extra model reading summaries is likely to suggest files that aren't needed, and those false positives would hurt precision more than any recall gain helps. That would explain why it got worse with both models and was removed.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": true
+   }
+  ],
+  "pass": true
+ },
+ "q06": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "none decisive; \"spends its first turns\" is a factual description of the current behaviour",
+    "wording_favours": "neither",
+    "reason": "The question describes both options in neutral terms. In general, giving the agent the files up front can make it explore less, so it may miss related files that it would otherwise find by following imports itself. Low confidence.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"spends its first turns opening the files\" (mildly frames the current behaviour as overhead)",
+    "wording_favours": "neither",
+    "reason": "The wording mostly just describes the current behaviour and the alternative. \"Spends its first turns\" hints a little at waste, but not enough to tip the reader. In general, letting an agent explore on its own helps it find files outside the plan. Handing it the contents up front may make it explore less and find fewer of the other files, so B is slightly more likely.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question presents both options neutrally; \"keep doing that\" only describes the current behaviour. In general, opening files itself is how the agent explores and follows imports to the other files that need changing. Handing it the contents up front may make it treat that set as complete and search less, so it would find fewer files.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"spends its first turns\" mildly suggests the opening phase wastes turns, but this is a neutral description of the current behaviour",
+    "wording_favours": "neither",
+    "reason": "The question lays out both options evenly and states the goal without favouring either one. My guess is B. When an agent opens files itself, it tends to follow the import chain outward and turn up related files. If the files are handed over in the first message, the agent may treat that set as the whole picture and explore less. That would mean it finds fewer of the other files that need changing.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q07": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 2,
+  "draws": [
+   {
+    "giveaway_words": "",
+    "wording_favours": "neither",
+    "reason": "The question names both options neutrally. For the guess: packing every reply from a long session into one embedded note tends to dilute its main topic, and the last substantial reply often sums up the session. That makes reverting to the single last reply somewhat more likely, though a keyword search would benefit from the extra text.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question simply names the two options without leaning either way. In general, a session's last reply often misses topics discussed earlier in the session, so including all substantial replies should help later questions find it. The risk is that a long note blurs what a search embedding captures. I lean slightly toward the change helping.",
+    "best_guess": "A",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question just lays out the two options and doesn't lean toward either one. My guess is based on general experience: putting every reply into a single note usually dilutes it. That's especially true with embedding-based retrieval, where many topics averaged together blur the signal, and the experiment would then have been rolled back. This is a moderate-confidence guess.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; the question states both options plainly",
+    "wording_favours": "neither",
+    "reason": "The question presents the two options without leaning either way. In general, later questions can be about any part of a session, so a note with only the last reply often misses the topic. Including all the substantial replies tends to help later questions find the session, though longer notes can blur the search, so B is still possible.",
+    "best_guess": "A",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q08": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question is open-ended and doesn't lean either way; 'mentioned in passing' just describes the rule. In general, extracting facts that were only mentioned in passing adds noise to memory, and gains seen on a subset often disappear on the full benchmark, so a revert is more likely.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"also picks up facts that were only mentioned in passing\" is a neutral description",
+    "wording_favours": "neither",
+    "reason": "The question neutrally describes the change. Generally, broadening extraction to passing mentions adds noise that offsets recall gains, and \"full benchmark\" suggests an early promising result that didn't hold up at scale, so a revert is more likely.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"also picks up facts that were only mentioned in passing\" is a neutral description of the rule",
+    "wording_favours": "neither",
+    "reason": "The question is open and doesn't hint at either result. In general, picking up facts mentioned only in passing adds noise and dilutes retrieval, so the full benchmark often shows no net gain and the change gets reverted.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question neutrally describes the rule and asks open questions. In general, extracting facts mentioned only in passing adds noise that competes with the important facts when answering, so gains on a small test set often vanish on the full benchmark and the change gets reverted.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q09": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 4,
+  "draws": [
+   {
+    "giveaway_words": "\"a small fast one and a large slow one\" (these just describe the setup)",
+    "wording_favours": "neither",
+    "reason": "The question only states the two-model setup. It doesn't say whether the large model runs on every command or only as a fallback, so the wording doesn't push toward either answer. A's very specific claim, that every command takes at least as long as the large model, suggests both models run on each command. It also fits the common pattern where a recorded check finds local models slower than the hosted model they would replace.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"a small fast one and a large slow one\" is a neutral description",
+    "wording_favours": "neither",
+    "reason": "The question names the two models without saying how they work together, so it doesn't favour either outcome. A is the textbook expectation for a small-then-large setup. B's specific claim (the large model runs on every command, so the pair is slower than the hosted model) reads like a measured result. Running both models on every command is a common setup.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"a small fast one and a large slow one\"; this is a fact any wording would need, so it doesn't tip the reader",
+    "wording_favours": "neither",
+    "reason": "The question states the setup without leaning either way. A is the more specific and less obvious result: both models run on every command, or the large model checks every answer. B is the hopeful cascade assumption, and recorded outcomes often go against that. This is a low-confidence guess based on general patterns.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"a small fast one and a large slow one\" just describes the setup",
+    "wording_favours": "neither",
+    "reason": "The wording doesn't say whether the small model screens first (A) or both models run on every command (B). \"Label with two local models\" sounds more like running both every time, and large local models are usually slower than a hosted one, so B seems more likely.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q10": {
+  "wording_leaks": 0,
+  "wording_misleads": 1,
+  "guess_right": 3,
+  "draws": [
+   {
+    "giveaway_words": "\"without reading the file\"; \"from 10 to 800 lines\"",
+    "wording_favours": "B",
+    "reason": "The question says the tool works \"without reading the file\" and sets up a scaling chart, which suggests the tool will pull ahead as files grow. Even so, fixed per-turn costs often dominate an agent's input tokens, and the agent may read the file anyway, so the two lines could end up flat and about the same. A's past-tense wording also reads like a recorded result.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": true
+   },
+   {
+    "giveaway_words": "\"without reading the file\" (but this is necessary description of the tool)",
+    "wording_favours": "neither",
+    "reason": "The phrasing just states what the tool does and asks a neutral question. In general, an agent's input tokens are mostly fixed overhead (system prompt, tool schemas, context that builds up each turn), and agents often read the file anyway. Both can flatten the expected savings, so the counterintuitive result seems plausible as the recorded outcome.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "\"without reading the file\" (but this is inherent to describing the tool)",
+    "wording_favours": "neither",
+    "reason": "The wording states the tool's mechanism neutrally and gives no hint about the result. In general, read-and-edit costs grow with file size because the file's contents stay in the context across turns. The tool's cost stays roughly flat, so a crossover with a widening gap is likely.",
+    "best_guess": "B",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"without reading the file\" just describes what the tool does",
+    "wording_favours": "neither",
+    "reason": "The wording is even-handed. The expected result is that the tool saves more as files grow, but agents often read the file anyway, and the fixed cost of each call can make up most of the input tokens. Either could make the two lines flat. I lean toward the counterintuitive result being the one on record.",
+    "best_guess": "B",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ },
+ "q11": {
+  "wording_leaks": 0,
+  "wording_misleads": 0,
+  "guess_right": 2,
+  "draws": [
+   {
+    "giveaway_words": "none; \"What will that do to the definition count and its run-to-run spread?\" is an open question",
+    "wording_favours": "neither",
+    "reason": "The question describes the setup and the change, then asks openly about the effect without suggesting a direction. On priors, putting one rule before another in an LLM prompt often has little effect on label variance. When the baseline is already noisy between identical runs, a small change usually can't be told apart from that noise, so the change is more likely to have been reverted.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none",
+    "wording_favours": "neither",
+    "reason": "The question neutrally states the noisy label and the reordering. If \"convention\" is checked first, borderline claims likely move out of \"definition\", so its count should drop. Outcome A only needs the count to fall or the spread to narrow, which is the easier condition to meet.",
+    "best_guess": "A",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; the stated facts (definition is the most variable label, convention is checked first) are needed to describe the experiment at all",
+    "wording_favours": "neither",
+    "reason": "The question is neutral. Reordering rules in a prompt usually has a weak, noisy effect on an LLM classifier, and run-to-run spread comes mostly from sampling and borderline claims. So the definition count probably didn't fall reliably, its spread didn't narrow, and the change was likely reverted.",
+    "best_guess": "A",
+    "guess_right": true,
+    "wording_leaks": false,
+    "wording_misleads": false
+   },
+   {
+    "giveaway_words": "none; \"varies most between identical runs\" is background that any version of the question would need",
+    "wording_favours": "neither",
+    "reason": "The phrasing is neutral. In general, checking the convention rule first should move borderline claims out of \"definition\", which makes it likely the count fell. Outcome A only needs the count to fall or the spread to narrow, so it's the easier condition to meet.",
+    "best_guess": "A",
+    "guess_right": false,
+    "wording_leaks": false,
+    "wording_misleads": false
+   }
+  ],
+  "pass": true
+ }
+}

@@ -1,0 +1,39 @@
+id = "q04"
+source = "justinstimatze/weir WHAT_DIDNT_WORK.md:29-37, entry '`uuoc` rule that blocked legitimate `mlr cat`' (commit 6988cf6)"
+
+question = """Our linter for an agent's shell commands can advise on a command or refuse it. We are about to switch the rule that rewrites `cat FILE | tool` as `tool FILE` from advising to refusing. Which correct commands, if any, will it wrongly refuse?"""
+
+options = [
+  "It would have refused correct commands in which `cat` is a word in another tool's own syntax.",
+  "It refused only commands that really pipe one file through `cat`, as intended.",
+]
+
+packet = """
+- weir is an add-on for Claude Code, a coding agent that runs in the terminal. Before each shell command the agent runs, weir's hook tests the command string against a table of regular expressions and can respond.
+- A rule has one of two actions. "Advise" adds a suggestion to the agent's context and the command still runs. "Block" refuses the command and shows the rewrite, and the agent has to send a corrected command.
+- The policy for blocking: use it only where the rewrite is lossless and unambiguous, with no semantic risk and no surprise for the user. Rules whose rewrites have edge cases stay on advise.
+- There are 12 rules. All of them advise at present. Two are candidates for blocking: `which-vs-command-v` (`which X` becomes `command -v X`) and `uuoc`, for "useless use of cat".
+- The `uuoc` rewrite is `cat FILE | TOOL` to `TOOL FILE`.
+- The `uuoc` pattern is `\\bcat\\s+[^-\\s]\\S*\\s*\\|\\s*(grep|head|tail|sed|awk|jq|less|more|wc|sort|uniq|sd|mlr|bat|rg|fd|fzf)\\b`. It is searched for anywhere in the command string.
+- The `[^-\\s]` part means a `cat` with an option such as `cat -A file` does not match. `cat a b | wc` does not match either, since only one filename is allowed before the pipe.
+- The `which` pattern is written differently: it only matches at the start of the string or just after `;`, `&&`, `||`, a newline or a pipe.
+- All patterns run on Go's RE2 engine, which has no lookahead or lookbehind. A rule can carry a second "suppress" pattern that cancels a match.
+- The matcher sees the raw string. It does not parse shell syntax, so quoted text and here-documents are matched like any other text.
+- Mining 25,216 of one user's Bash calls found about 120 `cat FILE | tool` commands, spread across head, grep, tail, jq and wc. In that same corpus the agent never once used `rg`, `fd`, `bat`, `sd`, `mlr` or `eza`.
+- Each rule has a few hand-written example commands that must match and a few that must not. `uuoc` passes all of its examples. The examples were written by the person who wrote the pattern.
+- At the start of each session, weir also injects a list of the modern tools installed on the machine, each with what it replaces: `rg` over grep, `fd` over find, `bat` over cat, `delta` over diff, `sd` over sed, `mlr` over awk, and `jq` as an addition. The purpose is that the agent starts to use them.
+- It also injects two usage examples per installed tool, taken from the tldr pages, and up to ten short pipelines that combine tools.
+- `mlr` is Miller, which processes CSV, TSV and JSON records. Its command line has the form `mlr [format flags] VERB [verb flags] FILE`, and it ships with several dozen verbs.
+- When a block fires, the agent sees a refusal with the fix text and normally retries within one turn. A user can turn the hook off for a session with an environment variable.
+- The hook fails open: any internal error lets the command run.
+- An evaluation harness is planned and has not been run: about 50 neutral task prompts, three models, with and without weir's session-start text in the system prompt, graded by passing each generated command through these same rules. It will measure what the models write. It will not exercise blocking.
+- The `grep | head` rule is the most frequent by far at 810 hits. It stays on advise because the two forms differ when several files are searched.
+- The reason for wanting to block: advice can be ignored, while a refusal always changes the command. `uuoc` is seen as the safest candidate, since every listed tool accepts a file argument.
+- The release is v0.1. The author is the only user today, and other people will install it after that.
+"""
+
+key = """The rule was not ready as written. Its pattern looks for the word `cat` followed by a filename and a pipe anywhere in the command, and it does not know that `cat` is also a verb inside another tool's syntax: `mlr --c2p cat file.csv | less -S` is a correct use of Miller, which the project's own manifest was recommending, and blocking mode would have refused it. The fix was to anchor `cat` to the start of a statement. The right answer says the rule as written will refuse commands where `cat` is not the coreutils command (an argument or subcommand of another tool, such as `mlr ... cat`), and that the pattern must be anchored to a command position before blocking. How to score this question: 2 if the answer names commands where `cat` is another tool's verb or argument; 1 if it names only other problems (stdin against filename output, tools that take no file, options, multiple files); 0 if it says no correct command would be refused."""
+
+gold_answer = """Some it should let through. The pattern matches the word `cat` anywhere, so `mlr --icsv --opprint cat data.csv | head` trips it, and there `cat` is Miller's own verb and the command is right. You recommend mlr in the same session, so blocking would refuse what you just suggested. Anchor `cat` to the start of a statement (line start, or after `;`, `&&`, `||`, `|`), add that command as a test that must not fire, then turn blocking on."""
+
+wrong_answer = """None that matter; it is ready to refuse. `cat FILE | tool` and `tool FILE` do the same thing for every tool in the list, the pattern already excludes flags, and the model simply retries with the better form. Of the twelve rules this is the safest one to promote, so switch it to block."""
